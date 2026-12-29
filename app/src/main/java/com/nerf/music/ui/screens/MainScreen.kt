@@ -23,6 +23,8 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
@@ -633,6 +635,77 @@ fun MainScreen(
             )
         }
 
+        // Banner flutuante de erro de reprodução com ação "Tentar novamente"
+        AnimatedVisibility(
+            visible = playbackState.errorMessage != null,
+            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(tween(180)),
+            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(tween(150)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    bottom = if (isFullPlayerVisible) 24.dp else 138.dp
+                )
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFF261B1A),
+                tonalElevation = 6.dp,
+                shadowElevation = 8.dp,
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFB74D).copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ErrorOutline,
+                        contentDescription = null,
+                        tint = Color(0xFFFFB74D),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = playbackState.errorMessage.orEmpty(),
+                        fontFamily = YouTubeSansFontFamily,
+                        fontSize = 12.sp,
+                        color = YtmWhite,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = { viewModel.retryCurrentTrack() },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "Tentar",
+                            fontFamily = YouTubeSansFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = Color(0xFFFFB74D)
+                        )
+                    }
+                    IconButton(
+                        onClick = { viewModel.clearPlaybackError() },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Fechar",
+                            tint = YtmTextSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         // Onboarding Screen de Primeiro Acesso com Apple-like Motion
         AnimatedVisibility(
             visible = !isOnboardingCompleted,
@@ -720,11 +793,21 @@ fun MainScreen(
                 }
                 else -> null
             },
-            onOpenArtist = { artistId ->
+            onOpenArtist = { artistIdentifier ->
                 trackForOptions = null
                 viewModel.closeFullPlayer()
-                navController.navigate("artist/$artistId") {
-                    launchSingleTop = true
+                if (artistIdentifier.startsWith("UC") || artistIdentifier.startsWith("FE")) {
+                    navController.navigate("artist/$artistIdentifier") {
+                        launchSingleTop = true
+                    }
+                } else {
+                    coroutineScope.launch {
+                        val resolved = viewModel.resolveArtistBrowseId(artistIdentifier)
+                        val target = resolved ?: artistIdentifier
+                        navController.navigate("artist/$target") {
+                            launchSingleTop = true
+                        }
+                    }
                 }
             },
             onOpenAlbum = { albumId ->

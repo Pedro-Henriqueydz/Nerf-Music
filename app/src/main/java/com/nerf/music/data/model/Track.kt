@@ -3,6 +3,15 @@ package com.nerf.music.data.model
 import kotlinx.serialization.Serializable
 
 /**
+ * Representa um crédito individual de artista (nome + browseId do YouTube Music quando disponível).
+ */
+@Serializable
+data class ArtistCredit(
+    val name: String,
+    val browseId: String? = null
+)
+
+/**
  * Representa os metadados de uma faixa musical ou card reproduzível (álbum/mix/playlist)
  * retornado pelo catálogo InnerTube.
  */
@@ -20,8 +29,25 @@ data class Track(
     val browseId: String? = null,
     val artistBrowseId: String? = null,
     val verifiedReleaseDate: String? = null,
-    val releaseGenre: String? = null
+    val releaseGenre: String? = null,
+    val artists: List<ArtistCredit> = emptyList()
 ) {
+    /**
+     * Lista normalizada de artistas clicáveis da faixa.
+     * - Quando `artists` vier preenchido do parser (cada um com seu próprio `browseId`), usa diretamente.
+     * - Caso contrário, separa colaboradores de `artist` sem compartilhar um `artistBrowseId` errado entre eles.
+     */
+    val resolvedArtists: List<ArtistCredit>
+        get() {
+            if (artists.isNotEmpty()) return artists
+            val contributors = ReleaseRecommendations.extractContributors(artist)
+            return when {
+                contributors.size == 1 -> listOf(ArtistCredit(contributors[0], artistBrowseId))
+                contributors.size > 1 -> contributors.map { ArtistCredit(it, null) }
+                artist.isNotBlank() -> listOf(ArtistCredit(artist.trim(), artistBrowseId))
+                else -> emptyList()
+            }
+        }
     /**
      * Retorna se este item é um Álbum ou Playlist navegável.
      */

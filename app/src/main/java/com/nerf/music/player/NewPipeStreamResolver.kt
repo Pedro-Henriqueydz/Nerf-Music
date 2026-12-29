@@ -63,17 +63,30 @@ class NewPipeStreamResolver(
             // Seleciona o stream conforme a qualidade alvo informada ou perfil configurado
             val effectiveQuality = targetQuality ?: determineTargetQuality()
             val selectedStream = pickStreamForQuality(validStreams, effectiveQuality)
-
-            val audioUrl = selectedStream.content
-            if (audioUrl.isNullOrBlank()) {
-                return@withContext Result.failure(IOException("Falha ao obter URL válida da faixa selecionada."))
+            val orderedStreams = buildList {
+                add(selectedStream)
+                addAll(validStreams.filter { it.itag == 140 && it.content != selectedStream.content })
+                addAll(
+                    validStreams
+                        .filter { it.content != selectedStream.content && it.itag != 140 }
+                        .sortedByDescending { it.averageBitrate }
+                )
             }
 
-            Log.i(
-                TAG,
-                "Áudio decifrado com sucesso via NewPipe (Qualidade=$effectiveQuality): itag=${selectedStream.itag}, bitrate=${selectedStream.averageBitrate}, codec=${selectedStream.codec}"
-            )
-            Result.success(audioUrl)
+            for (candidate in orderedStreams) {
+                val url = candidate.content
+                if (url.isNullOrBlank()) continue
+                if (OkHttpDownloader.isStreamUrlReachable(url, OkHttpDownloader.STREAM_USER_AGENT)) {
+                    Log.i(
+                        TAG,
+                        "Áudio validado via NewPipe (Qualidade=$effectiveQuality): itag=${candidate.itag}, bitrate=${candidate.averageBitrate}, codec=${candidate.codec}"
+                    )
+                    return@withContext Result.success(url)
+                }
+                Log.w(TAG, "Stream NewPipe itag=${candidate.itag} rejeitado pelo probe HTTP para videoId=$videoId")
+            }
+
+            Result.failure(IOException("Todos os fluxos do NewPipe retornaram erro HTTP para videoId=$videoId"))
         } catch (e: ExtractionException) {
             Log.e(TAG, "Exceção de extração/cipher do NewPipe para videoId=$videoId: ${e.message}", e)
             Result.failure(IOException("Falha ao carregar a faixa. O servidor recusou a conexão.", e))

@@ -23,5 +23,6 @@ data class PlaybackState(
     val savedTrackIds: Set<String> = emptySet(),
     val downloadedTrackIds: Set<String> = emptySet(),
     val errorMessage: String? = null,
-    val relatedBrowseId: String? = null
+    val relatedBrowseId: String? = null,
+    val skippedTrackIds: Set<String> = emptySet()
 )

@@ -3,6 +3,7 @@ package com.nerf.music.data.network
 import com.nerf.music.data.model.AlbumDetail
 import com.nerf.music.data.model.ArtistDetail
 import com.nerf.music.data.model.Artist
+import com.nerf.music.data.model.ArtistCredit
 import com.nerf.music.data.model.HomeChip
 import com.nerf.music.data.model.HomeFeedData
 import com.nerf.music.data.model.HomeSection
@@ -1088,15 +1089,8 @@ class InnerTubeCatalogClient(
             renderer.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
         )
 
-        var artistBrowseId: String? = null
-        for (r in 0 until bylineRuns.length()) {
-            val runObj = bylineRuns.optJSONObject(r) ?: continue
-            val bId = runObj.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")?.optString("browseId")
-            if (!bId.isNullOrBlank() && bId.startsWith("UC")) {
-                artistBrowseId = bId
-                break
-            }
-        }
+        val artistCredits = extractArtistCreditsFromRuns(bylineRuns)
+        val artistBrowseId = artistCredits.firstOrNull()?.browseId
 
         return Track(
             id = videoId,
@@ -1107,8 +1101,26 @@ class InnerTubeCatalogClient(
             durationText = finalDuration,
             durationSeconds = durationSeconds,
             sourceIdentifier = "INNERTUBE_NEXT_RADIO",
-            artistBrowseId = artistBrowseId
+            artistBrowseId = artistBrowseId,
+            artists = artistCredits
         )
+    }
+
+    private fun extractArtistCreditsFromRuns(runs: JSONArray?): List<ArtistCredit> {
+        if (runs == null || runs.length() == 0) return emptyList()
+        val credits = mutableListOf<ArtistCredit>()
+        val seenIds = mutableSetOf<String>()
+        for (r in 0 until runs.length()) {
+            val runObj = runs.optJSONObject(r) ?: continue
+            val name = runObj.optString("text").replace('\u00A0', ' ').trim()
+            val bId = runObj.optJSONObject("navigationEndpoint")
+                ?.optJSONObject("browseEndpoint")
+                ?.optString("browseId")
+            if (name.isNotEmpty() && !bId.isNullOrBlank() && bId.startsWith("UC") && seenIds.add(bId)) {
+                credits.add(ArtistCredit(name = name, browseId = bId))
+            }
+        }
+        return credits
     }
 
     private fun parseChipsFromContainer(
@@ -1537,6 +1549,7 @@ class InnerTubeCatalogClient(
             }
             val albumName: String? = if (filteredMeta.size > 1) filteredMeta[1] else null
 
+            val col1ArtistCredits = extractArtistCreditsFromRuns(col1Runs)
             val trackId = if (videoId.isNotEmpty()) videoId else "track_${title.hashCode()}"
             val existingIndex = songs.indexOfFirst { it.id == trackId }
             val newTrack = Track(
@@ -1546,7 +1559,9 @@ class InnerTubeCatalogClient(
                 album = albumName,
                 thumbnailUrl = thumbnailUrl,
                 durationText = durationText,
-                sourceIdentifier = "INNERTUBE_WEB_REMIX"
+                sourceIdentifier = "INNERTUBE_WEB_REMIX",
+                artistBrowseId = col1ArtistCredits.firstOrNull()?.browseId,
+                artists = col1ArtistCredits
             )
 
             if (existingIndex == -1) {

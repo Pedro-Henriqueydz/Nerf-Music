@@ -25,8 +25,8 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -433,7 +433,12 @@ class AudioPlayerService : MediaSessionService() {
     private var sleepTimerJob: Job? = null
     private var sleepTimerDeadlineElapsedMs: Long? = null
     private var lastSeekTimestampMs: Long = 0L
+    private var lastPrefetchedNextVideoId: String? = null
+    private var lastPrefetchTriggerMs: Long = 0L
     private var noisyReceiverRegistered = false
+    private val trackRetryAttempts = ConcurrentHashMap<String, Int>()
+    private var consecutiveSkipCount = 0
+    private var errorRecoveryJob: Job? = null
 
     private val noisyAudioReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -526,6 +531,13 @@ class AudioPlayerService : MediaSessionService() {
             ?: nextItem.localConfiguration?.uri?.lastPathSegment?.takeIf { it.isNotBlank() }
             ?: return
 
+        val nowElapsed = SystemClock.elapsedRealtime()
+        if (videoId == lastPrefetchedNextVideoId && (nowElapsed - lastPrefetchTriggerMs) < 3_000L) {
+            return
+        }
+        lastPrefetchedNextVideoId = videoId
+        lastPrefetchTriggerMs = nowElapsed
+
         prefetchTrack(videoId, filesDir)
     }
 
@@ -565,6 +577,26 @@ class AudioPlayerService : MediaSessionService() {
 
         val nextIndex = activePlayer.nextMediaItemIndex
         if (nextIndex == C.INDEX_UNSET || nextIndex >= activePlayer.mediaItemCount) return
+        if (activePlayer.repeatMode == Player.REPEAT_MODE_ONE) return
+
+        val nextItem = activePlayer.getMediaItemAt(nextIndex)
+        val nextVideoId = nextItem.mediaId.takeIf { it.isNotBlank() }
+            ?: nextItem.localConfiguration?.uri?.lastPathSegment
+        if (!nextVideoId.isNullOrBlank() && !isStreamCached(nextVideoId)) {
+            val context = serviceAppContext ?: applicationContext
+            if (NetworkUtils.isNetworkAvailable(context)) {
+                val possibleExtensions = listOf("webm", "m4a", "opus", "mp4", "ogg", "mp3", "aac")
+                val existsOffline = possibleExtensions.any { ext ->
+                    val f = File(filesDir, "offline_audio/$nextVideoId.$ext")
+                    f.exists() && f.length() > 1024L
+                }
+                if (!existsOffline) {
+                    // Garante prefetch e deixa transição nativa gapless cuidar da faixa ainda não em cache
+                    triggerPrefetchNextTrack()
+                    return
+                }
+            }
+        }
 
         val crossfadeSec = getCrossfadeSeconds()
         val automix = isAutomixEnabled()
@@ -631,6 +663,7 @@ class AudioPlayerService : MediaSessionService() {
                 outgoingPlayer.pauseAtEndOfMediaItems = true
                 fadingPlayer = outgoingPlayer
                 activePlayer = incomingPlayer
+                incomingPlayer.repeatMode = outgoingPlayer.repeatMode
                 mediaSession?.setPlayer(activePlayer)
                 com.nerf.music.widget.CompactPlayerWidgetProvider.updateAllWidgets(applicationContext)
 
@@ -664,8 +697,9 @@ class AudioPlayerService : MediaSessionService() {
             } else {
                 // Transição natural (fim de faixa / crossfade / automix)
                 // Mantém o incomingPlayer sem AudioFocus durante o crossfade para não interromper outgoingPlayer
+                val preservedRepeatMode = outgoingPlayer.repeatMode
                 incomingPlayer.setAudioAttributes(audioAttributes, false)
-                outgoingPlayer.repeatMode = Player.REPEAT_MODE_OFF
+                incomingPlayer.repeatMode = preservedRepeatMode
                 outgoingPlayer.pauseAtEndOfMediaItems = true
 
                 val mediaItems = mutableListOf<MediaItem>()
@@ -682,7 +716,7 @@ class AudioPlayerService : MediaSessionService() {
                 crossfadeJob = serviceScope.launch {
                     // Pre-aquece o incomingPlayer até STATE_READY antes de iniciar a rampa de volume
                     var waitTime = 0
-                    while (incomingPlayer.playbackState != Player.STATE_READY && waitTime < 2500) {
+                    while (incomingPlayer.playbackState != Player.STATE_READY && waitTime < 4000) {
                         delay(30)
                         waitTime += 30
                     }
@@ -695,6 +729,13 @@ class AudioPlayerService : MediaSessionService() {
                         outgoingPlayer.volume = 1f
                         outgoingPlayer.pauseAtEndOfMediaItems = false
                         isCrossfading = false
+                        val outEnded = outgoingPlayer.playbackState == Player.STATE_ENDED ||
+                            (outgoingPlayer.duration > 0L && outgoingPlayer.currentPosition >= outgoingPlayer.duration - 200L)
+                        if (outEnded && outgoingPlayer.hasNextMediaItem()) {
+                            outgoingPlayer.seekToNextMediaItem()
+                            outgoingPlayer.prepare()
+                            outgoingPlayer.play()
+                        }
                         return@launch
                     }
 
@@ -922,7 +963,7 @@ class AudioPlayerService : MediaSessionService() {
         const val ACTION_WIDGET_PLAY_MIX = "com.nerf.music.player.ACTION_WIDGET_PLAY_MIX"
         private const val CUSTOM_ACTION_FAVORITE = "com.nerf.music.player.CUSTOM_ACTION_FAVORITE"
         private const val CUSTOM_ACTION_REPEAT = "com.nerf.music.player.CUSTOM_ACTION_REPEAT"
-        private const val CACHE_TTL_MS = 25 * 60 * 1000L // 25 minutos de validade em cache
+        private const val CACHE_TTL_MS = 15 * 60 * 1000L // 15 minutos de validade em cache
         private const val STREAM_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
 
@@ -1018,9 +1059,28 @@ class AudioPlayerService : MediaSessionService() {
 
         fun buildTrackUri(videoId: String): Uri = Uri.parse("$NERF_URI_SCHEME://track/$videoId")
 
+        @Volatile
+        var isRecoveringError: Boolean = false
+            private set
+
+        private val _playbackNotice = MutableStateFlow<String?>(null)
+        val playbackNotice: StateFlow<String?> = _playbackNotice.asStateFlow()
+
+        fun clearPlaybackNotice() {
+            _playbackNotice.value = null
+        }
+
+        private val _skippedTrackIds = MutableStateFlow<Set<String>>(emptySet())
+        val skippedTrackIds: StateFlow<Set<String>> = _skippedTrackIds.asStateFlow()
+
+        fun clearSkippedTrackIds() {
+            _skippedTrackIds.value = emptySet()
+        }
+
         private data class CachedStreamUrl(val url: String, val timestampMs: Long)
         private val streamUrlCache = ConcurrentHashMap<String, CachedStreamUrl>()
         private val inFlightResolutions = ConcurrentHashMap<String, Deferred<String>>()
+        private val preferSecondaryOnNextResolve = ConcurrentHashMap<String, Boolean>()
         private var serviceAppContext: Context? = null
         private var streamResolverInstance: StreamResolver? = null
 
@@ -1068,12 +1128,13 @@ class AudioPlayerService : MediaSessionService() {
             }
         }
 
-        // The resolved URL depends on the active network and quality preferences. Keep separate
-        // entries so changing those settings cannot reuse a stream selected for the old profile.
+        // The resolved URL depends on the active network (IP-bound googlevideo URLs) and quality preferences.
+        // Keep separate entries so switching networks or settings cannot reuse a stale/403 URL.
         private fun streamCacheKey(videoId: String): String {
             val context = serviceAppContext
             val targetQuality = context?.let { getTargetAudioQuality(it) } ?: AudioQuality.HIGH
-            return "$videoId|${targetQuality.name}"
+            val transport = if (context?.let { NetworkUtils.isConnectedToWifi(it) } != false) "wifi" else "cell"
+            return "$videoId|${targetQuality.name}|$transport"
         }
 
         fun isStreamCached(videoId: String): Boolean {
@@ -1136,38 +1197,61 @@ class AudioPlayerService : MediaSessionService() {
             inFlightResolutions[cacheKey] = deferred
         }
 
+        private suspend fun resolveWithResolver(
+            videoId: String,
+            targetQuality: AudioQuality,
+            preferSecondary: Boolean
+        ): Result<String> {
+            val resolver = getStreamResolver()
+            return if (resolver is CompositeStreamResolver) {
+                resolver.resolveStreamUrlWithFallbackHint(videoId, targetQuality, preferSecondary)
+            } else {
+                resolver.resolveStreamUrl(videoId, targetQuality)
+            }
+        }
+
         /**
          * Resolve a URL de streaming ou aguarda uma pre-busca já em andamento, garantindo 0 requisições duplicadas.
          */
-        fun resolveOrAwaitStreamUrl(videoId: String): String {
+        fun resolveOrAwaitStreamUrl(
+            videoId: String,
+            forceFresh: Boolean = false,
+            preferSecondary: Boolean = false
+        ): String {
             val context = serviceAppContext
             val targetQuality = context?.let { getTargetAudioQuality(it) } ?: AudioQuality.HIGH
             val cacheKey = streamCacheKey(videoId)
-            val now = System.currentTimeMillis()
-            val cached = streamUrlCache[cacheKey]
-            if (cached != null && (now - cached.timestampMs) < CACHE_TTL_MS) {
-                Log.i(TAG, "Stream URL obtida diretamente do cache instantâneo para: $videoId (qualidade=$targetQuality)")
-                return cached.url
-            }
+            val useSecondary = preferSecondary || (preferSecondaryOnNextResolve.remove(videoId) == true)
 
-            val existing = inFlightResolutions[cacheKey]
-            if (existing != null && existing.isActive) {
-                Log.i(TAG, "Aguardando pre-fetch em voo para: $videoId")
-                return runBlocking {
-                    try {
-                        existing.await()
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Pre-fetch em voo falhou, re-tentando JIT: ${e.message}")
-                        val retryUrl = getStreamResolver().resolveStreamUrl(videoId, targetQuality).getOrThrow()
-                        streamUrlCache[cacheKey] = CachedStreamUrl(retryUrl, System.currentTimeMillis())
-                        retryUrl
+            if (forceFresh) {
+                evictCache(videoId)
+            } else {
+                val now = System.currentTimeMillis()
+                val cached = streamUrlCache[cacheKey]
+                if (cached != null && (now - cached.timestampMs) < CACHE_TTL_MS) {
+                    Log.i(TAG, "Stream URL obtida diretamente do cache instantâneo para: $videoId (qualidade=$targetQuality)")
+                    return cached.url
+                }
+
+                val existing = inFlightResolutions[cacheKey]
+                if (existing != null && existing.isActive) {
+                    Log.i(TAG, "Aguardando pre-fetch em voo para: $videoId")
+                    return runBlocking {
+                        try {
+                            existing.await()
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Pre-fetch em voo falhou, re-tentando JIT: ${e.message}")
+                            val retryUrl = resolveWithResolver(videoId, targetQuality, preferSecondary = true).getOrThrow()
+                            streamUrlCache[cacheKey] = CachedStreamUrl(retryUrl, System.currentTimeMillis())
+                            retryUrl
+                        }
                     }
                 }
             }
 
             val deferred = prefetchScope.async {
-                Log.i(TAG, "Resolvendo URL de stream JIT para: $videoId (qualidade=$targetQuality)")
-                val result = getStreamResolver().resolveStreamUrl(videoId, targetQuality).getOrThrow()
+                Log.i(TAG, "Resolvendo URL de stream JIT para: $videoId (qualidade=$targetQuality, preferSecondary=$useSecondary)")
+                val result = resolveWithResolver(videoId, targetQuality, useSecondary).getOrThrow()
                 streamUrlCache[cacheKey] = CachedStreamUrl(result, System.currentTimeMillis())
                 result
             }
@@ -1281,6 +1365,15 @@ class AudioPlayerService : MediaSessionService() {
                     else -> "UNKNOWN($playbackState)"
                 }
                 Log.i(TAG, "ExoPlayer estado: $stateName (isPlaying=${playerInstance.isPlaying})")
+                if (playbackState == Player.STATE_READY) {
+                    playerInstance.currentMediaItem?.mediaId?.let { readyId ->
+                        trackRetryAttempts.remove(readyId)
+                        if (readyId in _skippedTrackIds.value) {
+                            _skippedTrackIds.value = _skippedTrackIds.value - readyId
+                        }
+                    }
+                    isRecoveringError = false
+                }
                 if (playerInstance == activePlayer && playbackState == Player.STATE_ENDED && _sleepTimerAtEndOfTrack.value) {
                     pauseAllPlayers()
                     finishSleepTimer("Temporizador de sono: reproducao pausada ao final da musica.")
@@ -1291,6 +1384,8 @@ class AudioPlayerService : MediaSessionService() {
                 if (playerInstance != activePlayer) return
                 Log.i(TAG, "ExoPlayer onIsPlayingChanged: isPlaying=$isPlaying, duration=${playerInstance.duration}ms")
                 if (isPlaying) {
+                    consecutiveSkipCount = 0
+                    isRecoveringError = false
                     startTransitionMonitor()
                     triggerPrefetchNextTrack()
                     val currentMediaId = activePlayer.currentMediaItem?.mediaId
@@ -1319,6 +1414,8 @@ class AudioPlayerService : MediaSessionService() {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 if (playerInstance != activePlayer) return
                 Log.i(TAG, "ExoPlayer onMediaItemTransition: ${mediaItem?.mediaId}, reason=$reason")
+                mediaItem?.mediaId?.let { trackRetryAttempts.remove(it) }
+                errorRecoveryJob?.cancel()
                 if (_sleepTimerAtEndOfTrack.value && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                     pauseAllPlayers()
                     finishSleepTimer("Temporizador de sono: reproducao pausada ao final da musica.")
@@ -1422,15 +1519,92 @@ class AudioPlayerService : MediaSessionService() {
 
             override fun onPlayerError(error: PlaybackException) {
                 if (playerInstance != activePlayer) {
-                    Log.w(TAG, "Erro no player auxiliar ignorado: ${error.message}")
+                    val auxMediaId = playerInstance.currentMediaItem?.mediaId
+                    auxMediaId?.let { evictCache(it) }
+                    if (isCrossfading && playerInstance === incomingPlayerCandidate) {
+                        Log.w(TAG, "Erro no incomingPlayer durante crossfade ($auxMediaId): ${error.message}. Abortando crossfade.")
+                        crossfadeJob?.cancel()
+                        playerInstance.stop()
+                        playerInstance.volume = 1f
+                        playerInstance.pauseAtEndOfMediaItems = false
+                        activePlayer.volume = 1f
+                        activePlayer.pauseAtEndOfMediaItems = false
+                        isCrossfading = false
+                    } else {
+                        Log.w(TAG, "Erro no player auxiliar ignorado: ${error.message}")
+                    }
                     return
                 }
-                playerInstance.currentMediaItem?.mediaId?.let { evictCache(it) }
+
+                val failedMediaId = playerInstance.currentMediaItem?.mediaId
+                val currentIdx = playerInstance.currentMediaItemIndex
+                val currentPos = playerInstance.currentPosition.coerceAtLeast(0L)
+                failedMediaId?.let { evictCache(it) }
                 Log.e(
                     TAG,
-                    "ExoPlayer erro de reprodução [${error.errorCodeName}]: ${error.message}",
+                    "ExoPlayer erro de reprodução [${error.errorCodeName}] para $failedMediaId: ${error.message}",
                     error
                 )
+
+                val context = serviceAppContext ?: applicationContext
+                val online = NetworkUtils.isNetworkAvailable(context)
+                val attempt = failedMediaId?.let { trackRetryAttempts.getOrDefault(it, 0) } ?: 2
+
+                if (online && failedMediaId != null && attempt < 2) {
+                    val nextAttempt = attempt + 1
+                    trackRetryAttempts[failedMediaId] = nextAttempt
+                    isRecoveringError = true
+                    if (nextAttempt == 1) {
+                        preferSecondaryOnNextResolve[failedMediaId] = true
+                    } else {
+                        preferSecondaryOnNextResolve.remove(failedMediaId)
+                    }
+                    Log.i(TAG, "Auto-recuperação tentativa $nextAttempt/2 para $failedMediaId (preferSecondary=${nextAttempt == 1})")
+                    errorRecoveryJob?.cancel()
+                    errorRecoveryJob = serviceScope.launch {
+                        delay(if (nextAttempt == 1) 250L else 600L)
+                        if (playerInstance == activePlayer && activePlayer.currentMediaItem?.mediaId == failedMediaId) {
+                            activePlayer.seekTo(currentIdx, currentPos)
+                            activePlayer.prepare()
+                            activePlayer.play()
+                        }
+                    }
+                    return
+                }
+
+                // Tentativas esgotadas: tenta pular automaticamente para manter a fila fluindo
+                if (online && playerInstance.hasNextMediaItem() && consecutiveSkipCount < 3) {
+                    consecutiveSkipCount++
+                    isRecoveringError = true
+                    if (!failedMediaId.isNullOrBlank()) {
+                        _skippedTrackIds.value = _skippedTrackIds.value + failedMediaId
+                    }
+                    _playbackNotice.value = "Faixa indisponível, pulando para a próxima..."
+                    Log.w(TAG, "Pulando faixa problemática $failedMediaId (skip consecutivo $consecutiveSkipCount/3)")
+                    errorRecoveryJob?.cancel()
+                    errorRecoveryJob = serviceScope.launch {
+                        delay(300L)
+                        if (playerInstance == activePlayer && activePlayer.hasNextMediaItem()) {
+                            activePlayer.seekToNextMediaItem()
+                            activePlayer.prepare()
+                            activePlayer.play()
+                        }
+                    }
+                    return
+                }
+
+                isRecoveringError = false
+                consecutiveSkipCount = 0
+                val userMsg = when {
+                    !online -> "Sem conexão com a internet. Verifique sua rede ou toque em um download."
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+                        error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT ->
+                        "Tempo limite de conexão esgotado. Toque para tentar novamente."
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ->
+                        "Servidor recusou o stream da faixa (HTTP). Toque para tentar novamente."
+                    else -> "Não foi possível reproduzir esta faixa no momento."
+                }
+                _playbackNotice.value = userMsg
             }
         })
 
@@ -1458,12 +1632,10 @@ class AudioPlayerService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .build()
 
-        // DataSource HTTP customizado com suporte a redirects e User-Agent compatível com googlevideo
-        val httpDataSourceFactory = DefaultHttpDataSource.Factory()
+        // DataSource HTTP unificado com o mesmo OkHttpClient + DNS IPv4-first dos resolvedores
+        // (evita mismatch de família IPv4/IPv6 e HTTP 403 no googlevideo.com)
+        val httpDataSourceFactory = OkHttpDataSource.Factory(OkHttpDownloader.sharedClient)
             .setUserAgent(STREAM_USER_AGENT)
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(20_000)
-            .setReadTimeoutMs(20_000)
 
         // ResolvingDataSource permite que a playlist inteira fique no currentTimeline do ExoPlayer
         // resolvendo a URL real do googlevideo sob demanda quando cada faixa começa a carregar.
@@ -1679,6 +1851,7 @@ class AudioPlayerService : MediaSessionService() {
         serviceScope.cancel()
         transitionMonitorJob?.cancel()
         crossfadeJob?.cancel()
+        errorRecoveryJob?.cancel()
         sleepTimerJob?.cancel()
         _sleepTimerRemainingSeconds.value = null
         _sleepTimerAtEndOfTrack.value = false

@@ -30,33 +30,45 @@ class CompositeStreamResolver(
     }
 
     override suspend fun resolveStreamUrl(videoId: String, targetQuality: AudioQuality?): Result<String> {
+        return resolveStreamUrlWithFallbackHint(videoId, targetQuality, preferSecondary = false)
+    }
+
+    suspend fun resolveStreamUrlWithFallbackHint(
+        videoId: String,
+        targetQuality: AudioQuality? = null,
+        preferSecondary: Boolean = false
+    ): Result<String> {
         if (videoId.isBlank()) {
             return Result.failure(IllegalArgumentException("videoId não pode ser vazio"))
         }
 
         val effectiveQuality = determineEffectiveQuality(targetQuality)
+        val firstResolver = if (preferSecondary) secondary else primary
+        val secondResolver = if (preferSecondary) primary else secondary
+        val firstLabel = if (preferSecondary) "secundário" else "primário"
+        val secondLabel = if (preferSecondary) "primário" else "secundário"
 
-        val primaryResult = primary.resolveStreamUrl(videoId, effectiveQuality)
-        if (primaryResult.isSuccess && !primaryResult.getOrNull().isNullOrBlank()) {
-            return primaryResult
+        val firstResult = firstResolver.resolveStreamUrl(videoId, effectiveQuality)
+        if (firstResult.isSuccess && !firstResult.getOrNull().isNullOrBlank()) {
+            return firstResult
         }
 
         Log.w(
             TAG,
-            "Resolvedor primário falhou para videoId=$videoId (${primaryResult.exceptionOrNull()?.message}). Acionando resolvedor secundário..."
+            "Resolvedor $firstLabel falhou para videoId=$videoId (${firstResult.exceptionOrNull()?.message}). Acionando resolvedor $secondLabel..."
         )
 
-        val secondaryResult = secondary.resolveStreamUrl(videoId, effectiveQuality)
-        if (secondaryResult.isSuccess && !secondaryResult.getOrNull().isNullOrBlank()) {
-            Log.i(TAG, "Fallback secundário resolveu stream com sucesso para videoId=$videoId (qualidade=$effectiveQuality)")
-            return secondaryResult
+        val secondResult = secondResolver.resolveStreamUrl(videoId, effectiveQuality)
+        if (secondResult.isSuccess && !secondResult.getOrNull().isNullOrBlank()) {
+            Log.i(TAG, "Fallback $secondLabel resolveu stream com sucesso para videoId=$videoId (qualidade=$effectiveQuality)")
+            return secondResult
         }
 
         Log.e(
             TAG,
-            "Ambos os resolvedores de stream falharam para videoId=$videoId. Secundário: ${secondaryResult.exceptionOrNull()?.message}"
+            "Ambos os resolvedores de stream falharam para videoId=$videoId. $secondLabel: ${secondResult.exceptionOrNull()?.message}"
         )
-        return secondaryResult
+        return secondResult
     }
 
     private fun determineEffectiveQuality(targetQuality: AudioQuality?): AudioQuality? {

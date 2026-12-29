@@ -48,4 +48,31 @@ class DefaultStreamResolverTest {
         assertEquals(AudioQuality.LOW, receivedPrimaryQuality)
         assertEquals(AudioQuality.LOW, receivedSecondaryQuality)
     }
+
+    @Test
+    fun compositeStreamResolverPreferSecondaryTriesSecondaryFirstAndFallsBackToPrimary() = runBlocking {
+        val callOrder = mutableListOf<String>()
+
+        val mockPrimary = object : StreamResolver {
+            override suspend fun resolveStreamUrl(videoId: String): Result<String> = Result.success("http://primary")
+            override suspend fun resolveStreamUrl(videoId: String, targetQuality: AudioQuality?): Result<String> {
+                callOrder.add("primary")
+                return Result.success("http://primary/stream")
+            }
+        }
+        val mockSecondary = object : StreamResolver {
+            override suspend fun resolveStreamUrl(videoId: String): Result<String> = Result.failure(Exception("sec fail"))
+            override suspend fun resolveStreamUrl(videoId: String, targetQuality: AudioQuality?): Result<String> {
+                callOrder.add("secondary")
+                return Result.failure(Exception("secondary failed"))
+            }
+        }
+
+        val composite = CompositeStreamResolver(mockPrimary, mockSecondary)
+        val result = composite.resolveStreamUrlWithFallbackHint("test_vid", AudioQuality.HIGH, preferSecondary = true)
+
+        assertTrue(result.isSuccess)
+        assertEquals("http://primary/stream", result.getOrNull())
+        assertEquals(listOf("secondary", "primary"), callOrder)
+    }
 }

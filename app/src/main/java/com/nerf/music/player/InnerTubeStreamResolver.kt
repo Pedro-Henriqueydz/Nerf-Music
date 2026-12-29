@@ -22,10 +22,7 @@ import java.util.concurrent.TimeUnit
  * (User-Agent, Origin, Referer) para contornar restrições de DRM e autenticação em faixas musicais.
  */
 class InnerTubeStreamResolver(
-    private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .build(),
+    private val httpClient: OkHttpClient = OkHttpDownloader.sharedClient,
     private val context: Context? = null
 ) : StreamResolver {
 
@@ -33,7 +30,55 @@ class InnerTubeStreamResolver(
         private const val TAG = "InnerTubeStreamResolver"
         private const val YOUTUBE_PLAYER_URL = "https://www.youtube.com/youtubei/v1/player"
         private const val YOUTUBE_MUSIC_PLAYER_URL = "https://music.youtube.com/youtubei/v1/player"
+        private const val YOUTUBE_VISITOR_ID_URL = "https://www.youtube.com/youtubei/v1/visitor_id"
+        private const val VISITOR_DATA_TTL_MS = 30L * 60L * 1000L
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+
+        @Volatile
+        private var cachedVisitorData: String? = null
+
+        @Volatile
+        private var cachedVisitorDataAtMs: Long = 0L
+    }
+
+    private fun getOrFetchVisitorData(): String? {
+        val now = System.currentTimeMillis()
+        val existing = cachedVisitorData
+        if (!existing.isNullOrBlank() && (now - cachedVisitorDataAtMs) < VISITOR_DATA_TTL_MS) {
+            return existing
+        }
+        return try {
+            val payload = JSONObject().put(
+                "context",
+                JSONObject().put(
+                    "client",
+                    JSONObject()
+                        .put("clientName", "WEB")
+                        .put("clientVersion", "2.20250317.01.00")
+                        .put("hl", "pt-BR")
+                        .put("gl", "BR")
+                )
+            )
+            val request = Request.Builder()
+                .url(YOUTUBE_VISITOR_ID_URL)
+                .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .header("User-Agent", OkHttpDownloader.STREAM_USER_AGENT)
+                .build()
+            httpClient.newCall(request).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val body = resp.body?.string().orEmpty()
+                    val vd = JSONObject(body).optJSONObject("responseContext")?.optString("visitorData")
+                    if (!vd.isNullOrBlank()) {
+                        cachedVisitorData = vd
+                        cachedVisitorDataAtMs = now
+                        vd
+                    } else null
+                } else null
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Falha ao obter visitorData: ${e.message}")
+            null
+        }
     }
 
     override suspend fun resolveStreamUrl(videoId: String): Result<String> =
@@ -44,58 +89,26 @@ class InnerTubeStreamResolver(
             return@withContext Result.failure(IllegalArgumentException("Identificador de vídeo vazio"))
         }
 
-        // Lista de clientes ordenados por eficácia no catálogo musical
+        // Lista de clientes ordenados por eficácia comprovada no catálogo musical (IOS primeiro)
         val clientConfigs = listOf(
-            // 1. IOS_MUSIC (cliente oficial do app YouTube Music no iOS)
-            ClientConfig(
-                clientName = "IOS_MUSIC",
-                clientVersion = "6.41.2",
-                endpointUrl = YOUTUBE_MUSIC_PLAYER_URL,
-                userAgent = "com.google.ios.youtubemusic/6.41.2 (iPhone14,3; U; CPU iOS 15_6 like Mac OS X)",
-                origin = "https://music.youtube.com",
-                deviceMake = "Apple",
-                deviceModel = "iPhone14,3",
-                osName = "iOS",
-                osVersion = "15.6.0.19G71"
-            ),
-            // 2. IOS legado (frequentemente recebe URLs diretas não ofuscadas)
+            // 1. IOS moderno (20.x — maior taxa de URLs diretas sem LOGIN_REQUIRED)
             ClientConfig(
                 clientName = "IOS",
-                clientVersion = "19.29.1",
+                clientVersion = "20.10.4",
                 endpointUrl = YOUTUBE_PLAYER_URL,
-                userAgent = "com.google.ios.youtube/19.29.1 (iPhone14,3; U; CPU iOS 17_5_1 like Mac OS X)",
-                origin = "https://www.youtube.com",
-                deviceMake = "Apple",
-                deviceModel = "iPhone14,3",
-                osName = "iPhone",
-                osVersion = "17.5.1"
-            ),
-            // 3. IOS moderno (versão 21.x para compatibilidade caso 19.x seja rejeitado)
-            ClientConfig(
-                clientName = "IOS",
-                clientVersion = "21.26.4",
-                endpointUrl = YOUTUBE_PLAYER_URL,
-                userAgent = "com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+                userAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
                 origin = "https://www.youtube.com",
                 deviceMake = "Apple",
                 deviceModel = "iPhone16,2",
                 osName = "iPhone",
                 osVersion = "18.3.2"
             ),
-            // 4. WEB_REMIX (cliente web do YouTube Music)
-            ClientConfig(
-                clientName = "WEB_REMIX",
-                clientVersion = "1.20231214.00.00",
-                endpointUrl = YOUTUBE_MUSIC_PLAYER_URL,
-                userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                origin = "https://music.youtube.com"
-            ),
-            // 5. ANDROID_VR (perfil Quest 3 para extração progressiva direta)
+            // 2. ANDROID_VR (perfil Quest 3 — fallback direto quando disponível)
             ClientConfig(
                 clientName = "ANDROID_VR",
-                clientVersion = "1.60.19",
+                clientVersion = "1.65.10",
                 endpointUrl = YOUTUBE_PLAYER_URL,
-                userAgent = "Mozilla/5.0 (Linux; Android 12; Quest 3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+                userAgent = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
                 origin = "https://www.youtube.com",
                 deviceMake = "Oculus",
                 deviceModel = "Quest 3",
@@ -103,38 +116,60 @@ class InnerTubeStreamResolver(
                 osVersion = "12L",
                 platform = "MOBILE"
             ),
-            // 6. TVHTML5 (porta de Smart TV)
+            // 3. IOS_MUSIC (cliente oficial do app YouTube Music no iOS)
             ClientConfig(
-                clientName = "TVHTML5",
-                clientVersion = "7.20230405.08.01",
-                endpointUrl = YOUTUBE_PLAYER_URL,
-                userAgent = "Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.0) AppleWebKit/537.36",
-                origin = "https://www.youtube.com"
+                clientName = "IOS_MUSIC",
+                clientVersion = "7.16",
+                endpointUrl = YOUTUBE_MUSIC_PLAYER_URL,
+                userAgent = "com.google.ios.youtubemusic/7.16 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+                origin = "https://music.youtube.com",
+                deviceMake = "Apple",
+                deviceModel = "iPhone16,2",
+                osName = "iOS",
+                osVersion = "18.3.2"
+            ),
+            // 4. WEB_REMIX (cliente web do YouTube Music)
+            ClientConfig(
+                clientName = "WEB_REMIX",
+                clientVersion = "1.20250317.01.00",
+                endpointUrl = YOUTUBE_MUSIC_PLAYER_URL,
+                userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
+                origin = "https://music.youtube.com"
             )
         )
 
+        val visitorData = getOrFetchVisitorData()
+
         for (config in clientConfigs) {
             try {
-                val payload = buildPlayerPayload(videoId, config)
-                val request = Request.Builder()
+                val payload = buildPlayerPayload(videoId, config, visitorData)
+                val requestBuilder = Request.Builder()
                     .url(config.endpointUrl)
                     .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
                     .header("User-Agent", config.userAgent)
                     .header("Origin", config.origin)
                     .header("Referer", "${config.origin}/")
                     .header("Accept-Language", "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7")
-                    .build()
+                if (!visitorData.isNullOrBlank()) {
+                    requestBuilder.header("X-Goog-Visitor-Id", visitorData)
+                }
+                val request = requestBuilder.build()
 
-                val response = httpClient.newCall(request).execute()
-                if (response.isSuccessful) {
-                    val body = response.body?.string() ?: ""
-                    val audioUrl = extractAudioUrlFromPlayerResponse(body, config.clientName, targetQuality)
-                    if (!audioUrl.isNullOrBlank()) {
-                        Log.i(TAG, "[${config.clientName}] URL de áudio resolvida com sucesso para videoId=$videoId")
-                        return@withContext Result.success(audioUrl)
+                val candidates = httpClient.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val body = response.body?.string() ?: ""
+                        extractCandidateAudioUrls(body, config.clientName, targetQuality)
+                    } else {
+                        Log.w(TAG, "[${config.clientName}] HTTP ${response.code} ao resolver videoId=$videoId")
+                        emptyList()
                     }
-                } else {
-                    Log.w(TAG, "[${config.clientName}] HTTP ${response.code} ao resolver videoId=$videoId")
+                }
+                for (candidate in candidates) {
+                    if (OkHttpDownloader.isStreamUrlReachable(candidate.url, OkHttpDownloader.STREAM_USER_AGENT)) {
+                        Log.i(TAG, "[${config.clientName}] URL validada (itag=${candidate.itag}, bitrate=${candidate.bitrate}) para videoId=$videoId")
+                        return@withContext Result.success(candidate.url)
+                    }
+                    Log.w(TAG, "[${config.clientName}] Candidate itag=${candidate.itag} rejeitado pelo probe HTTP para videoId=$videoId")
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "[${config.clientName}] Falha na requisição para videoId=$videoId: ${e.message}")
@@ -158,7 +193,7 @@ class InnerTubeStreamResolver(
         val platform: String? = null
     )
 
-    private fun buildPlayerPayload(videoId: String, config: ClientConfig): JSONObject {
+    private fun buildPlayerPayload(videoId: String, config: ClientConfig, visitorData: String? = null): JSONObject {
         val root = JSONObject()
         root.put("videoId", videoId)
         root.put("contentCheckOk", true)
@@ -170,6 +205,9 @@ class InnerTubeStreamResolver(
         client.put("clientVersion", config.clientVersion)
         client.put("hl", "pt-BR")
         client.put("gl", "BR")
+        if (!visitorData.isNullOrBlank()) {
+            client.put("visitorData", visitorData)
+        }
 
         config.deviceMake?.let { client.put("deviceMake", it) }
         config.deviceModel?.let { client.put("deviceModel", it) }
@@ -191,7 +229,17 @@ class InnerTubeStreamResolver(
         clientName: String = "CLIENT",
         targetQuality: AudioQuality? = null
     ): String? {
-        if (jsonString.isBlank()) return null
+        val selected = extractCandidateAudioUrls(jsonString, clientName, targetQuality).firstOrNull() ?: return null
+        Log.i(TAG, "[$clientName] Faixa selecionada com sucesso (itag: ${selected.itag}, bitrate: ${selected.bitrate}, mime: ${selected.mimeType})")
+        return selected.url
+    }
+
+    private fun extractCandidateAudioUrls(
+        jsonString: String,
+        clientName: String = "CLIENT",
+        targetQuality: AudioQuality? = null
+    ): List<CandidateFormat> {
+        if (jsonString.isBlank()) return emptyList()
 
         return try {
             val root = JSONObject(jsonString)
@@ -201,13 +249,13 @@ class InnerTubeStreamResolver(
 
             if (status != "OK") {
                 Log.w(TAG, "[$clientName] playabilityStatus não OK: status=$status, reason=$reason")
-                return null
+                return emptyList()
             }
 
             val streamingData = root.optJSONObject("streamingData")
             if (streamingData == null) {
                 Log.w(TAG, "[$clientName] streamingData ausente na resposta")
-                return null
+                return emptyList()
             }
 
             val candidates = mutableListOf<CandidateFormat>()
@@ -261,21 +309,42 @@ class InnerTubeStreamResolver(
 
             if (candidates.isEmpty()) {
                 Log.w(TAG, "[$clientName] Nenhum formato de áudio reproduzível direto encontrado")
-                return null
+                return emptyList()
             }
 
-            // Seleciona o formato de acordo com a qualidade alvo informada
-            val selected = when (targetQuality) {
-                AudioQuality.LOW -> {
-                    // Menor bitrate viável (~48-64 kbps)
-                    candidates.minByOrNull { it.bitrate }
+            val selected = selectPrimaryCandidate(candidates, targetQuality)
+            val fallbackAac = candidates.filter { it.itag == 140 && it.url != selected.url }
+            val remaining = candidates
+                .filter { it.url != selected.url && it.itag != 140 }
+                .sortedByDescending { it.bitrate }
+            listOf(selected) + fallbackAac + remaining
+        } catch (e: Exception) {
+            Log.e(TAG, "[$clientName] Erro ao analisar resposta do player: ${e.message}")
+            emptyList()
+        }
+    }
+
+    private fun selectPrimaryCandidate(
+        candidates: List<CandidateFormat>,
+        targetQuality: AudioQuality?
+    ): CandidateFormat {
+        return when (targetQuality) {
+            AudioQuality.LOW -> candidates.minByOrNull { it.bitrate }
+            AudioQuality.NORMAL -> candidates.minByOrNull { kotlin.math.abs(it.bitrate - 128_000) }
+            AudioQuality.HIGH, AudioQuality.VERY_HIGH -> {
+                val itag251 = candidates.firstOrNull { it.itag == 251 }
+                if (itag251 != null) {
+                    itag251
+                } else {
+                    val opusCandidates = candidates.filter {
+                        it.mimeType.contains("webm", ignoreCase = true) || it.mimeType.contains("opus", ignoreCase = true)
+                    }
+                    opusCandidates.maxByOrNull { it.bitrate } ?: candidates.maxByOrNull { it.bitrate }
                 }
-                AudioQuality.NORMAL -> {
-                    // Bitrate intermediário próximo a 128 kbps (128_000 bps)
-                    candidates.minByOrNull { kotlin.math.abs(it.bitrate - 128_000) }
-                }
-                AudioQuality.HIGH, AudioQuality.VERY_HIGH -> {
-                    // Prioriza Opus (audio/webm, itag 251) sobre AAC com maior fidelidade acústica
+            }
+            AudioQuality.AUTOMATIC -> {
+                val isWifi = context?.let { NetworkUtils.isConnectedToWifi(it) } ?: true
+                if (isWifi) {
                     val itag251 = candidates.firstOrNull { it.itag == 251 }
                     if (itag251 != null) {
                         itag251
@@ -285,41 +354,20 @@ class InnerTubeStreamResolver(
                         }
                         opusCandidates.maxByOrNull { it.bitrate } ?: candidates.maxByOrNull { it.bitrate }
                     }
+                } else {
+                    candidates.minByOrNull { kotlin.math.abs(it.bitrate - 128_000) }
                 }
-                AudioQuality.AUTOMATIC -> {
-                    val isWifi = context?.let { NetworkUtils.isConnectedToWifi(it) } ?: true
-                    if (isWifi) {
-                        val itag251 = candidates.firstOrNull { it.itag == 251 }
-                        if (itag251 != null) {
-                            itag251
-                        } else {
-                            val opusCandidates = candidates.filter {
-                                it.mimeType.contains("webm", ignoreCase = true) || it.mimeType.contains("opus", ignoreCase = true)
-                            }
-                            opusCandidates.maxByOrNull { it.bitrate } ?: candidates.maxByOrNull { it.bitrate }
-                        }
-                    } else {
-                        candidates.minByOrNull { kotlin.math.abs(it.bitrate - 128_000) }
-                    }
+            }
+            null -> {
+                val itag251 = candidates.firstOrNull { it.itag == 251 }
+                val maxBitrate = candidates.maxOfOrNull { it.bitrate } ?: 0L
+                if (itag251 != null && itag251.bitrate >= maxBitrate) {
+                    itag251
+                } else {
+                    candidates.maxByOrNull { it.bitrate }
                 }
-                null -> {
-                    // Padrão: prioriza itag 251 se disponível e com bitrate alto, ou máximo bitrate absoluto
-                    val itag251 = candidates.firstOrNull { it.itag == 251 }
-                    val maxBitrate = candidates.maxOfOrNull { it.bitrate } ?: 0L
-                    if (itag251 != null && itag251.bitrate >= maxBitrate) {
-                        itag251
-                    } else {
-                        candidates.maxByOrNull { it.bitrate }
-                    }
-                }
-            } ?: candidates.first()
-
-            Log.i(TAG, "[$clientName] Faixa selecionada com sucesso (itag: ${selected.itag}, bitrate: ${selected.bitrate}, mime: ${selected.mimeType})")
-            selected.url
-        } catch (e: Exception) {
-            Log.e(TAG, "[$clientName] Erro ao analisar resposta do player: ${e.message}")
-            null
-        }
+            }
+        } ?: candidates.first()
     }
 
     private data class CandidateFormat(

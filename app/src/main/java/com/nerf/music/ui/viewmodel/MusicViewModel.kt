@@ -40,6 +40,8 @@ import com.nerf.music.data.repository.MusicRepository
 import com.nerf.music.data.repository.MusicRepositoryImpl
 import com.nerf.music.data.repository.UserHistoryRepository
 import com.nerf.music.data.repository.UserHistoryRepositoryImpl
+import com.nerf.music.data.repository.PlaybackSessionStore
+import com.nerf.music.data.repository.SavedPlaybackSession
 import com.nerf.music.data.repository.BackupRepository
 import com.nerf.music.data.repository.BackupPreviewState
 import com.nerf.music.data.repository.BackupRestoreMode
@@ -323,7 +325,11 @@ class MusicViewModel(
 
     private var canvasFetchJob: Job? = null
     private var homeCanvasPrefetchJob: Job? = null
+    private var homeStreamPrefetchJob: Job? = null
+    private var homeRefreshNonce: Int = 0
     private var lyricsFetchJob: Job? = null
+    private var playbackSessionStore: PlaybackSessionStore? = null
+    private var lastSessionPersistMs: Long = 0L
     private val streamResolver = NewPipeStreamResolver()
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -895,10 +901,29 @@ class MusicViewModel(
             }
         }
 
+        if (playbackSessionStore == null) {
+            playbackSessionStore = PlaybackSessionStore(context.applicationContext)
+        }
+
         if (!hasCheckedForUpdates) {
             hasCheckedForUpdates = true
             checkForAppUpdates()
             loadHomeFeed()
+            viewModelScope.launch {
+                AudioPlayerService.playbackNotice.collect { notice ->
+                    if (!notice.isNullOrBlank()) {
+                        _userMessage.value = notice
+                        AudioPlayerService.clearPlaybackNotice()
+                    }
+                }
+            }
+            viewModelScope.launch {
+                AudioPlayerService.skippedTrackIds.collect { ids ->
+                    if (_playbackState.value.skippedTrackIds != ids) {
+                        _playbackState.value = _playbackState.value.copy(skippedTrackIds = ids)
+                    }
+                }
+            }
         }
 
         if (mediaController != null) {
@@ -917,7 +942,11 @@ class MusicViewModel(
                 val controller = controllerFuture?.get() ?: return@addListener
                 mediaController = controller
                 setupPlayerListener(controller)
-                syncTimelineState(controller)
+                if (controller.mediaItemCount == 0 && pendingDeepLinkUri == null) {
+                    restorePlaybackSessionIfIdle(controller)
+                } else {
+                    syncTimelineState(controller)
+                }
                 pendingDeepLinkUri?.let { pendingUri ->
                     pendingDeepLinkUri = null
                     handleDeepLink(pendingUri)
@@ -983,7 +1012,7 @@ class MusicViewModel(
                 title.contains("novos videos") || title.contains("new videos") ||
                 title.contains("novos albuns e singles") || title.contains("new albums and singles") ||
                 title.contains("new albums & singles")
-        }.filterNot { it.title == "Forgotten Favorites" }
+        }.filterNot { it.title == "Forgotten Favorites" || it.title == "Favoritas esquecidas" }
 
         val forgotten = _forgottenFavoriteTracks.value
             .filterNot { userAffinityRepository?.isTrackPenalized(it.id) == true }
@@ -992,7 +1021,7 @@ class MusicViewModel(
         if (forgotten.isEmpty() || _selectedHomeChip.value != null) return filtered
 
         val section = HomeSection(
-            title = "Forgotten Favorites",
+            title = "Favoritas esquecidas",
             strapline = "FAVORITAS QUE MERECEM VOLTAR",
             items = forgotten,
             style = HomeSectionStyle.QUICK_PICKS_GRID
@@ -1004,6 +1033,10 @@ class MusicViewModel(
     }
 
     fun loadHomeFeed(params: String? = _selectedHomeChip.value?.params, force: Boolean = false) {
+        if (force) {
+            homeRefreshNonce++
+        }
+        val currentRefreshSeed = homeRefreshNonce
         viewModelScope.launch {
             _isLoadingHome.value = true
             _homeError.value = null
@@ -1017,7 +1050,8 @@ class MusicViewModel(
                 libraryRepo = libraryRepository,
                 affinityRepo = userAffinityRepository,
                 selectedChip = selectedChip,
-                includeRemoteContent = false
+                includeRemoteContent = false,
+                refreshSeed = currentRefreshSeed
             )
             if (_homeSections.value.isEmpty() && localFeed.sections.isNotEmpty()) {
                 _homeSections.value = curateHomeSections(localFeed.sections)
@@ -1032,7 +1066,8 @@ class MusicViewModel(
                     libraryRepo = libraryRepository,
                     affinityRepo = userAffinityRepository,
                     selectedChip = selectedChip,
-                    includeRemoteContent = false
+                    includeRemoteContent = false,
+                    refreshSeed = currentRefreshSeed
                 )
                 if (baseFeed.chips.isNotEmpty() && _homeChips.value.isEmpty()) {
                     _homeChips.value = baseFeed.chips
@@ -1048,7 +1083,8 @@ class MusicViewModel(
                     historyRepo = historyRepo,
                     libraryRepo = libraryRepository,
                     affinityRepo = userAffinityRepository,
-                    selectedChip = selectedChip
+                    selectedChip = selectedChip,
+                    refreshSeed = currentRefreshSeed
                 )
 
                 if (synthesizedFeed.chips.isNotEmpty() && _homeChips.value.isEmpty()) {
@@ -1071,21 +1107,40 @@ class MusicViewModel(
         }
     }
 
-    /** Resolves streams and Canvas for the first home picks before a track is tapped. */
+    /** Resolves streams and Canvas conservatively for the top home picks before a track is tapped. */
     private fun prefetchHomeMedia(sections: List<HomeSection>) {
         homeCanvasPrefetchJob?.cancel()
         homeCanvasPrefetchJob = null
+        homeStreamPrefetchJob?.cancel()
+        homeStreamPrefetchJob = null
 
         val speedDialTracks = sections
             .firstOrNull { it.style == HomeSectionStyle.SPEED_DIAL }
             ?.items
             .orEmpty()
         val homeTracks = (speedDialTracks + sections.flatMap { it.items })
-            .filter { it.id.isNotBlank() && !it.id.startsWith("shortcut_") && !it.id.startsWith("downloads_") }
+            .filter {
+                it.id.isNotBlank() &&
+                    !it.id.startsWith("shortcut_") &&
+                    !it.id.startsWith("downloads_") &&
+                    !it.isAlbumOrPlaylist &&
+                    it.sourceIdentifier != "USER_PLAYLIST"
+            }
             .distinctBy { it.id }
-            .take(9)
 
-        homeTracks.forEach { AudioPlayerService.prefetchTrack(it.id) }
+        // Prefetch no máximo 2 faixas sequencialmente para evitar rate-limit no YouTube
+        val streamCandidates = homeTracks.take(2)
+        if (streamCandidates.isNotEmpty()) {
+            homeStreamPrefetchJob = viewModelScope.launch(Dispatchers.IO) {
+                streamCandidates.forEachIndexed { idx, track ->
+                    if (!isActive) return@launch
+                    if (!AudioPlayerService.isStreamCached(track.id)) {
+                        AudioPlayerService.prefetchTrack(track.id)
+                        if (idx == 0) delay(450L)
+                    }
+                }
+            }
+        }
 
         val settings = userSettingsRepository
         val canvasEnabled = settings?.isCanvasEnabled?.value ?: _isCanvasEnabled.value
@@ -1219,14 +1274,15 @@ class MusicViewModel(
 
     private fun getDefaultChangeLog(): String {
         return """
-            Novidades do NERF Music 1.5.1
+            Novidades do NERF Music 1.5.2
 
-            Backups mais seguros e recomendações no seu controle.
+            Reprodução mais estável, tela inicial renovada e novo ícone.
 
-            • Confira o conteúdo de um backup antes de restaurá-lo e escolha entre mesclar os dados ou substituir os atuais.
-            • O modo de mesclagem mantém suas configurações e downloads de áudio, combinando seus dados sem duplicações.
-            • Oculte artistas das recomendações da Home, rádios e Mixes e Downloads Inteligentes; você pode voltar atrás quando quiser.
-            • A busca e os Downloads Inteligentes dão informações mais claras quando algo falha.
+            • Reprodução mais confiável ao iniciar músicas, alternar entre Wi-Fi e dados móveis e avançar na fila — sem travamentos.
+            • Continuar ouvindo: ao reabrir o app, sua última fila e posição ficam prontas para retomar de onde você parou.
+            • Tela inicial mais viva: o Acesso rápido (3×3) cresce conforme você ouve suas músicas favoritas, mantendo a variedade do seu gosto, e puxar para atualizar renova as recomendações.
+            • Faixas com mais de um artista agora permitem tocar em cada nome separadamente para abrir o perfil certo.
+            • Pesquisa corrigida para manter você nos resultados ao confirmar a busca, novo aviso com botão "Tentar" em caso de falha e novo ícone do app.
         """.trimIndent()
     }
 
@@ -1479,6 +1535,7 @@ class MusicViewModel(
 
                 syncTimelineState(player)
                 checkAndLoadMoreQueue(player)
+                saveCurrentPlaybackSession(force = true)
             }
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -1513,6 +1570,7 @@ class MusicViewModel(
                     startProgressTracker()
                 } else {
                     stopProgressTracker()
+                    saveCurrentPlaybackSession(force = true)
                 }
             }
 
@@ -1534,8 +1592,25 @@ class MusicViewModel(
 
             override fun onPlayerError(error: PlaybackException) {
                 Log.e("MusicViewModel", "Erro no ExoPlayer: ${error.errorCodeName} - ${error.message}", error)
+                if (AudioPlayerService.isRecoveringError) {
+                    _playbackState.value = _playbackState.value.copy(
+                        isBuffering = true,
+                        errorMessage = null
+                    )
+                    return
+                }
                 _loadingTrackId.value = null
-                val errorMsg = "Falha ao carregar a faixa. O servidor recusou a conexão."
+                val context = applicationContext
+                val online = context?.let { NetworkUtils.isNetworkAvailable(it) } ?: true
+                val errorMsg = when {
+                    !online -> "Sem conexão com a internet. Verifique sua rede ou toque em um download."
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+                        error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT ->
+                        "Tempo limite de conexão esgotado. Toque para tentar novamente."
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ->
+                        "Servidor recusou o stream da faixa (HTTP). Toque para tentar novamente."
+                    else -> "Não foi possível reproduzir esta faixa no momento."
+                }
                 _playbackState.value = _playbackState.value.copy(
                     isBuffering = false,
                     isPlaying = false,
@@ -1573,6 +1648,7 @@ class MusicViewModel(
                             queue = if (updatedTrack != null) _playbackState.value.queue.map { if (it.id == updatedTrack.id) updatedTrack else it } else _playbackState.value.queue
                         )
                         updateCurrentLyricsLine(pos)
+                        saveCurrentPlaybackSession(force = false)
                     }
                 }
                 delay(90)
@@ -1701,19 +1777,27 @@ class MusicViewModel(
             return
         }
 
-        // Se a faixa já for a atual e estiver pausada, retoma reprodução
+        // Se a faixa já for a atual e estiver pausada (sem erro e sem estar em IDLE), retoma reprodução
         if (
             _playbackState.value.currentTrack?.id == track.id &&
             !_playbackState.value.isPlaying &&
             _loadingTrackId.value == null &&
-            controller.mediaItemCount > 0
+            controller.mediaItemCount > 0 &&
+            controller.playbackState != Player.STATE_IDLE &&
+            controller.playerError == null
         ) {
             controller.play()
             return
         }
+        if (_playbackState.value.currentTrack?.id == track.id &&
+            (controller.playbackState == Player.STATE_IDLE || controller.playerError != null)
+        ) {
+            AudioPlayerService.evictCache(track.id)
+        }
 
         radioFetchJob?.cancel()
         seedVideoId = track.id
+        AudioPlayerService.clearSkippedTrackIds()
 
         // Registra no histórico persistente do usuário (sobrevive a fechamento do app)
         userHistoryRepository?.recordTrackPlayed(track)
@@ -2035,6 +2119,7 @@ class MusicViewModel(
                 toQueueIndex = toIndex
             )
         }
+        saveCurrentPlaybackSession(force = true)
     }
 
     /**
@@ -2082,6 +2167,7 @@ class MusicViewModel(
                 targetQueueIndex = index
             )
         }
+        saveCurrentPlaybackSession(force = true)
     }
 
     fun toggleShuffle() {
@@ -2482,6 +2568,7 @@ class MusicViewModel(
 
         radioFetchJob?.cancel()
         seedVideoId = targetTrack.id
+        AudioPlayerService.clearSkippedTrackIds()
 
         userHistoryRepository?.recordTrackPlayed(targetTrack)
         val updatedRecent = userHistoryRepository?.getRecentlyPlayed()?.take(15)
@@ -2551,6 +2638,7 @@ class MusicViewModel(
 
         radioFetchJob?.cancel()
         seedVideoId = targetTrack.id
+        AudioPlayerService.clearSkippedTrackIds()
 
         userHistoryRepository?.recordTrackPlayed(targetTrack)
         val updatedRecent = userHistoryRepository?.getRecentlyPlayed()?.take(15)
@@ -2591,6 +2679,87 @@ class MusicViewModel(
                 AudioPlayerService.prefetchTrack(nextTrack.id, appCtx?.filesDir)
             }
         }
+        saveCurrentPlaybackSession(force = true)
+    }
+
+    fun clearPlaybackError() {
+        _playbackState.value = _playbackState.value.copy(errorMessage = null)
+    }
+
+    fun retryCurrentTrack() {
+        val track = _playbackState.value.currentTrack ?: return
+        val controller = mediaController ?: return
+        AudioPlayerService.evictCache(track.id)
+        _playbackState.value = _playbackState.value.copy(
+            errorMessage = null,
+            isBuffering = true
+        )
+        _loadingTrackId.value = track.id
+        if (controller.mediaItemCount == 0) {
+            playTrack(track)
+            return
+        }
+        val safeIndex = controller.currentMediaItemIndex.coerceIn(0, (controller.mediaItemCount - 1).coerceAtLeast(0))
+        val safePos = controller.currentPosition.coerceAtLeast(0L)
+        controller.seekTo(safeIndex, safePos)
+        controller.prepare()
+        controller.play()
+    }
+
+    private fun saveCurrentPlaybackSession(force: Boolean) {
+        val store = playbackSessionStore ?: return
+        val state = _playbackState.value
+        val queue = state.queue
+        val idx = state.currentQueueIndex
+        if (queue.isEmpty() || idx !in queue.indices) return
+        val now = System.currentTimeMillis()
+        if (!force && (now - lastSessionPersistMs) < 10_000L) return
+        lastSessionPersistMs = now
+        val posMs = mediaController?.currentPosition?.coerceAtLeast(0L) ?: state.currentPositionMs.coerceAtLeast(0L)
+        store.save(
+            SavedPlaybackSession(
+                queue = queue,
+                currentIndex = idx,
+                positionMs = posMs,
+                sourceTitle = state.queueSourceTitle,
+                savedAtMs = now
+            )
+        )
+    }
+
+    private fun restorePlaybackSessionIfIdle(controller: MediaController) {
+        val saved = playbackSessionStore?.load() ?: return
+        if (saved.queue.isEmpty() || saved.currentIndex !in saved.queue.indices) return
+        saved.queue.forEach { trackMetadataMap[it.id] = it }
+        val activeTrack = saved.queue[saved.currentIndex]
+        val mediaItems = saved.queue.map { trackToMediaItem(it) }
+        val safePos = saved.positionMs.coerceAtLeast(0L)
+        try {
+            controller.setMediaItems(mediaItems, saved.currentIndex, safePos)
+            controller.prepare()
+            controller.pause()
+        } catch (e: Exception) {
+            Log.w("MusicViewModel", "Falha ao restaurar sessão no MediaController: ${e.message}")
+            return
+        }
+        activeTrackId = activeTrack.id
+        seedVideoId = activeTrack.id
+        _selectedTrack.value = activeTrack
+        _playbackState.value = _playbackState.value.copy(
+            currentTrack = activeTrack,
+            queue = saved.queue,
+            currentQueueIndex = saved.currentIndex,
+            isPlaying = false,
+            isBuffering = false,
+            currentPositionMs = safePos,
+            durationMs = (activeTrack.durationSeconds * 1000L).coerceAtLeast(0L),
+            hasNext = saved.currentIndex < saved.queue.lastIndex,
+            hasPrevious = saved.currentIndex > 0,
+            queueSourceTitle = saved.sourceTitle,
+            errorMessage = null
+        )
+        loadLyrics(activeTrack)
+        Log.i("MusicViewModel", "Sessão anterior restaurada: '${activeTrack.title}' (${saved.currentIndex + 1}/${saved.queue.size}) em ${safePos}ms")
     }
 
     fun downloadAll(tracks: List<Track>) {
@@ -2764,6 +2933,7 @@ class MusicViewModel(
 
         radioFetchJob?.cancel()
         seedVideoId = targetTrack.id
+        AudioPlayerService.clearSkippedTrackIds()
 
         userHistoryRepository?.recordTrackPlayed(targetTrack)
         val updatedRecent = userHistoryRepository?.getRecentlyPlayed()?.take(15)
@@ -2989,12 +3159,38 @@ class MusicViewModel(
     }
 
     suspend fun resolveArtistBrowseId(artistName: String): String? {
-        if (artistName.isBlank() || artistName.equals("Desconhecido", ignoreCase = true) || artistName.equals("Artista Desconhecido", ignoreCase = true)) {
+        val cleanName = artistName.trim()
+        if (cleanName.isBlank() ||
+            cleanName.equals("Desconhecido", ignoreCase = true) ||
+            cleanName.equals("Artista Desconhecido", ignoreCase = true)
+        ) {
             return null
         }
         return try {
-            val res = repository.search(artistName, SearchFilter.ALL).getOrNull()
-            res?.topArtist?.id ?: res?.artists?.firstOrNull()?.id
+            val artistsRes = repository.search(cleanName, SearchFilter.ARTISTS).getOrNull()
+            val artistCandidates = buildList {
+                artistsRes?.topArtist?.let(::add)
+                artistsRes?.artists?.let(::addAll)
+            }
+            val exactArtistMatch = artistCandidates.firstOrNull {
+                it.name.trim().equals(cleanName, ignoreCase = true) && it.id.startsWith("UC")
+            }
+            if (exactArtistMatch != null) return exactArtistMatch.id
+
+            val allRes = repository.search(cleanName, SearchFilter.ALL).getOrNull()
+            val allCandidates = buildList {
+                allRes?.topArtist?.let(::add)
+                allRes?.artists?.let(::addAll)
+            }
+            val exactAllMatch = allCandidates.firstOrNull {
+                it.name.trim().equals(cleanName, ignoreCase = true) && it.id.startsWith("UC")
+            }
+            if (exactAllMatch != null) return exactAllMatch.id
+
+            artistsRes?.topArtist?.id
+                ?: artistsRes?.artists?.firstOrNull()?.id
+                ?: allRes?.topArtist?.id
+                ?: allRes?.artists?.firstOrNull()?.id
         } catch (_: Exception) {
             null
         }
@@ -3635,8 +3831,10 @@ class MusicViewModel(
             _isUsingRealInstrumental.value = enabled && isReal
         }
 
-        // Pré-busca em background a versão Instrumental / Karaokê Oficial para troca instantânea ao tocar no microfone
-        prefetchStandbyInstrumentalForTrack(track)
+        // Só busca a versão Instrumental/Karaokê quando o modo Karaokê estiver ativo (evita requisições extras a cada troca)
+        if (_isKaraokeVocalIsolationEnabled.value) {
+            prefetchStandbyInstrumentalForTrack(track)
+        }
 
         lyricsFetchJob = viewModelScope.launch {
             val res = lyricsRepository.getLyrics(
@@ -3766,6 +3964,9 @@ class MusicViewModel(
         val next = !_isKaraokeVocalIsolationEnabled.value
         _isKaraokeVocalIsolationEnabled.value = next
         AudioPlayerService.setKaraokeMode(next, _karaokeVocalLevel.value)
+        if (next && !_isInstrumentalTrackReady.value) {
+            _playbackState.value.currentTrack?.let { prefetchStandbyInstrumentalForTrack(it) }
+        }
         _userMessage.value = when {
             next && _isInstrumentalTrackReady.value -> "Modo Karaokê ativado (Instrumental Oficial sincronizado)"
             next -> "Modo Karaokê ativado"
@@ -3778,9 +3979,13 @@ class MusicViewModel(
 
     fun setKaraokeVocalLevel(level: Float) {
         val clamped = level.coerceIn(0f, 1f)
+        val wasEnabled = _isKaraokeVocalIsolationEnabled.value
         _karaokeVocalLevel.value = clamped
-        if (!_isKaraokeVocalIsolationEnabled.value && clamped < 0.99f) {
+        if (!wasEnabled && clamped < 0.99f) {
             _isKaraokeVocalIsolationEnabled.value = true
+            if (!_isInstrumentalTrackReady.value) {
+                _playbackState.value.currentTrack?.let { prefetchStandbyInstrumentalForTrack(it) }
+            }
         }
         AudioPlayerService.setKaraokeMode(_isKaraokeVocalIsolationEnabled.value, clamped)
         if (jamSessionState.value.isInJam && jamSessionState.value.isHost && jamSessionState.value.roomSettings.syncKaraokeWithRoom) {

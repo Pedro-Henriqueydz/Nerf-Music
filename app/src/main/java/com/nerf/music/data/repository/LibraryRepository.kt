@@ -5,7 +5,7 @@ import android.util.Log
 import com.nerf.music.data.model.DownloadedTrack
 import com.nerf.music.data.model.Track
 import com.nerf.music.data.model.UserPlaylist
-import com.nerf.music.player.NewPipeStreamResolver
+import com.nerf.music.player.createDefaultStreamResolver
 import com.nerf.music.player.StreamResolver
 import com.nerf.music.data.db.AppDatabase
 import com.nerf.music.data.db.DownloadedTrackEntity
@@ -64,7 +64,7 @@ interface LibraryRepository {
 
 class LibraryRepositoryImpl(
     private val context: Context,
-    private val streamResolver: StreamResolver = NewPipeStreamResolver(context),
+    private val streamResolver: StreamResolver = createDefaultStreamResolver(context),
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .addInterceptor(DataSaverInterceptor(context))
         .build(),

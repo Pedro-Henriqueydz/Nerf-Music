@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -37,12 +38,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -87,6 +90,7 @@ fun SearchScreen(
     val errorMessage by viewModel.errorMessage.collectAsState()
 
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
     val context = LocalContext.current
 
@@ -129,9 +133,11 @@ fun SearchScreen(
             if (onNavigateBack != null) {
                 IconButton(
                     onClick = {
+                        keyboardController?.hide()
                         focusManager.clearFocus()
                         onNavigateBack()
-                    }
+                    },
+                    modifier = Modifier.focusProperties { canFocus = false }
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -179,7 +185,7 @@ fun SearchScreen(
                             cursorBrush = SolidColor(OrangeSecondary),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = {
-                                focusManager.clearFocus()
+                                keyboardController?.hide()
                                 viewModel.performSearch()
                             }),
                             modifier = Modifier
@@ -189,6 +195,20 @@ fun SearchScreen(
                     }
 
                     if (searchQuery.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                keyboardController?.hide()
+                                viewModel.performSearch()
+                            },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "Pesquisar",
+                                tint = YtmWhite,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
                         IconButton(
                             onClick = { viewModel.onQueryChanged("") },
                             modifier = Modifier.size(32.dp)
@@ -307,11 +327,14 @@ fun SearchScreen(
                         }
                     }
 
-                    items(searchHistory, key = { it }) { queryText ->
+                    itemsIndexed(
+                        items = searchHistory.distinct(),
+                        key = { idx, queryText -> "hist_${queryText}_$idx" }
+                    ) { _, queryText ->
                         SearchHistoryRowItem(
                             query = queryText,
                             onQueryClick = {
-                                focusManager.clearFocus()
+                                keyboardController?.hide()
                                 viewModel.onQueryChanged(queryText)
                                 viewModel.performSearch()
                             },
@@ -421,7 +444,10 @@ fun SearchScreen(
                     }
 
                     // Músicas encontradas
-                    items(searchResult.songs, key = { it.id }) { track ->
+                    itemsIndexed(
+                        items = searchResult.songs,
+                        key = { idx, track -> "song_${track.id}_$idx" }
+                    ) { _, track ->
                         val isPlaying = track.id == playbackState.currentTrack?.id
                         SearchSongRowItem(
                             track = track,
@@ -450,7 +476,10 @@ fun SearchScreen(
                                 modifier = Modifier.padding(vertical = 8.dp)
                             )
                         }
-                        items(searchResult.artists.drop(1), key = { it.id }) { artist ->
+                        itemsIndexed(
+                            items = searchResult.artists.drop(1),
+                            key = { idx, artist -> "artist_${artist.id}_$idx" }
+                        ) { _, artist ->
                             ArtistResultCard(
                                 artist = artist,
                                 onClick = { onOpenArtist(artist.id) }

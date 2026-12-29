@@ -405,13 +405,20 @@ private fun HomeSpeedDialPlaybackSection(
     } else {
         0f
     }
-    YtmSpeedDialPagerSection(
-        tracks = section.items,
-        currentPlayingId = playbackState.currentTrack?.id,
-        isPlaybackActive = playbackState.isPlaying,
-        playbackProgressFraction = progressFraction,
-        onTrackClick = { track -> viewModel.handleHomeTrackClick(track, section) }
-    )
+    Column(modifier = Modifier.fillMaxWidth()) {
+        YtmSectionHeader(
+            title = section.title.ifBlank { "Acesso rápido" },
+            strapline = section.strapline ?: "OUÇA DE NOVO E DESCUBRA"
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        YtmSpeedDialPagerSection(
+            tracks = section.items,
+            currentPlayingId = playbackState.currentTrack?.id,
+            isPlaybackActive = playbackState.isPlaying,
+            playbackProgressFraction = progressFraction,
+            onTrackClick = { track -> viewModel.handleHomeTrackClick(track, section) }
+        )
+    }
 }
 
 /**

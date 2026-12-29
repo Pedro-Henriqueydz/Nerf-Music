@@ -66,6 +66,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -1549,31 +1550,63 @@ fun FullPlayerSheet(
                                     Spacer(modifier = Modifier.height(2.dp))
 
                                     AnimatedContent(
-                                        targetState = track.artist,
+                                        targetState = track.resolvedArtists,
                                         transitionSpec = {
                                             fadeIn(animationSpec = tween(200)) togetherWith fadeOut(animationSpec = tween(160))
                                         },
                                         label = "TrackArtistTransition"
-                                    ) { currentArtist ->
-                                        Text(
-                                            text = currentArtist,
-                                            fontSize = (15f - (2f * halfExpansionFraction)).sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = Color.White.copy(alpha = 0.72f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .clickable {
-                                                    val bId = track.artistBrowseId
-                                                    if (!bId.isNullOrBlank()) {
-                                                        onOpenArtist(bId)
-                                                    } else {
-                                                        onOpenArtist(track.artist)
+                                    ) { artistCredits ->
+                                        val artistFontSize = (15f - (2f * halfExpansionFraction)).sp
+                                        if (artistCredits.size <= 1) {
+                                            val single = artistCredits.firstOrNull()
+                                            Text(
+                                                text = single?.name ?: track.artist,
+                                                fontSize = artistFontSize,
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color.White.copy(alpha = 0.72f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .clickable {
+                                                        val target = single?.browseId?.takeIf { it.isNotBlank() }
+                                                            ?: single?.name?.takeIf { it.isNotBlank() }
+                                                            ?: track.artist
+                                                        onOpenArtist(target)
                                                     }
+                                                    .padding(vertical = 2.dp)
+                                            )
+                                        } else {
+                                            Row(
+                                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                artistCredits.forEachIndexed { idx, credit ->
+                                                    if (idx > 0) {
+                                                        Text(
+                                                            text = if (idx == artistCredits.lastIndex) " e " else ", ",
+                                                            fontSize = artistFontSize,
+                                                            fontWeight = FontWeight.Medium,
+                                                            color = Color.White.copy(alpha = 0.55f),
+                                                            maxLines = 1
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = credit.name,
+                                                        fontSize = artistFontSize,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = Color.White.copy(alpha = 0.78f),
+                                                        maxLines = 1,
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(6.dp))
+                                                            .clickable {
+                                                                onOpenArtist(credit.browseId?.takeIf { it.isNotBlank() } ?: credit.name)
+                                                            }
+                                                            .padding(horizontal = 2.dp, vertical = 2.dp)
+                                                    )
                                                 }
-                                                .padding(vertical = 2.dp)
-                                        )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1933,6 +1966,7 @@ fun FullPlayerSheet(
                                         queue = state.queue,
                                         currentQueueIndex = state.currentQueueIndex,
                                         isPlaying = state.isPlaying,
+                                        skippedTrackIds = state.skippedTrackIds,
                                         listState = queueLazyListState,
                                         onPlayQueueItem = onPlayQueueItem,
                                         onMoveQueueItem = onMoveQueueItem,
@@ -2594,6 +2628,7 @@ private fun QueueTrackList(
     queue: List<Track>,
     currentQueueIndex: Int,
     isPlaying: Boolean,
+    skippedTrackIds: Set<String> = emptySet(),
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     onPlayQueueItem: (Int) -> Unit,
     onMoveQueueItem: (Int, Int) -> Unit,
@@ -2693,6 +2728,7 @@ private fun QueueTrackList(
                     isHistory = isHistory,
                     isCurrent = isCurrent,
                     isPlaying = isPlaying && isCurrent,
+                    isSkipped = !isCurrent && track.id in skippedTrackIds,
                     isBeingDragged = isBeingDragged,
                     onClick = { onPlayQueueItem(currentIndex) },
                     onStartDrag = {
@@ -2732,6 +2768,7 @@ private fun QueueTrackRow(
     isHistory: Boolean,
     isCurrent: Boolean,
     isPlaying: Boolean,
+    isSkipped: Boolean = false,
     isBeingDragged: Boolean,
     onClick: () -> Unit,
     onStartDrag: () -> Unit,
@@ -2844,15 +2881,27 @@ private fun QueueTrackRow(
                 Spacer(modifier = Modifier.height(2.dp))
                 val statusPrefix = when {
                     isCurrent -> "${stringResource(id = R.string.now_playing)} • "
+                    isSkipped -> "Pulada (indisponível) • "
                     isHistory -> "${stringResource(id = R.string.queue_history_badge)} • "
                     else -> ""
                 }
                 Text(
                     text = "$statusPrefix${track.artist} • ${track.durationText}",
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (isSkipped) Color(0xFFFFB74D) else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (isSkipped) {
+                Icon(
+                    imageVector = Icons.Default.ErrorOutline,
+                    contentDescription = "Faixa pulada por indisponibilidade",
+                    tint = Color(0xFFFFB74D),
+                    modifier = Modifier
+                        .padding(end = 4.dp)
+                        .size(16.dp)
                 )
             }
 

@@ -1,22 +1,22 @@
-# Graph Report - Nerf Music  (2026-10-31)
+# Graph Report - Nerf Music  (2026-12-29)
 
 ## Corpus Check
-- 141 files · ~161,903 words
+- 164 files · ~176,720 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 59 file(s) not represented in the graph (top: .xml 44, .otf 5, (none) 2)
+- Unclassified: 63 file(s) not represented in the graph (top: .xml 44, .otf 5, (none) 2)
 
 ## Summary
-- 2630 nodes · 6645 edges · 121 communities (58 shown, 63 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 71 edges (avg confidence: 0.85)
+- 2869 nodes · 7213 edges · 123 communities (59 shown, 64 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 104 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d7d78e59`
+- Built from commit: `1de57afd`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- DownloadChunkRangeStressTest.kt
+- app.js
 - PlayerScreen.kt
 - RecapStoryPage
 - MigrationManager
@@ -29,142 +29,144 @@
 - steps
 - VocalIsolationAudioProcessor
 - .parseResponsiveListItem
-- HomeScreen.kt
+- PlaylistOptionsBottomSheet
 - .syncTimelineState
-- LyricsData
+- HomeScreen
 - KaraokeLyricsEngine
 - .rank
-- LibraryScreen
+- LibraryScreen.kt
 - UserPlaylist
 - SpotifyCanvasRepositoryImpl
-- DownloadedTrackEntity
+- InMemorySharedPreferences
 - LoudnessStandard
-- UserAffinityRepositoryImpl
+- .rank
 - AudioMetadataTagger
-- LibraryRepositoryImpl
+- JamSessionSheet.kt
+- LyricsNullSanitizationStressTest
 - Block3EmpiricalChallengeTest
 - LoudnessNormalizationAudioProcessor
 - OnboardingScreen.kt
-- RecapScreen.kt
+- index.mjs
 - RecapVideoExporter.kt
 - MigrationScreen.kt
-- JamWireMessage
-- JamCommandType
-- AudioMetadataTagger
+- ExploreScreen.kt
+- MainActivity.kt
+- DownloadChunkRangeStressTest.kt
 - MusicRepository
-- AlbumDetail
-- ConnectivityObserver
+- KaraokeAndJamTest.kt
+- LibraryRepositoryImpl
 - FullPlayerSheet
-- LyricsData
-- HomeSectionStyle
+- MainScreen.kt
+- package.json
+- SearchScreen.kt
 - .update
-- AudioQuality
-- LyricsNullSanitizationStressTest
+- UserSettingsRepositoryImpl
+- UserHistoryRepository
 - SharePreviewSheet
 - AudioPlayerService
-- .loadHomeFeed
-- .prefetchTrack
-- LibraryScreen.kt
+- Track
+- QueueAndConnectivityChallengerTest
+- DownloadedTrackEntity
+- ShareRules
 - InnerTubeParserAdversarialStressTest
-- SearchResult
-- WebSocket
-- StorageUtils
-- NERF Music
+- Artist
+- LyricsData
 - HomeSection
-- NewPipeStreamResolver.kt
+- NERF Music
+- HomeFeedData
+- InnerTubeStreamResolver
 - ShareCardInstrumentedTest.kt
-- SettingsSubScreen
 - AudioQuality
-- ArtistScreen.kt
-- SmoothFlingBehavior.kt
-- MainScreen
-- PlayerUiUtilsTest.kt
-- AudioCoreDownloadsCrossfadeQualityTest.kt
+- DownloadAudioQuality
+- .onCreate
+- .updateCurrentLyricsLine
+- LyricsRepositoryImpl
+- AudioCoreDownloadsCrossfadeQualityTest
 - LibraryRepository.kt
-- MusicViewModel.kt
-- LibraryFilter
-- AudioCoreDownloadsCrossfadeQualityTest.kt
-- SearchScreen
+- .loadHomeFeed
+- launch
+- UpdateNotificationHelper
+- .initializePlayerController
 - JamWebSocketServer.kt
 - .applyKaraokeState
 - LibraryTrackEntity
 - JamGlobalRelayClient
-- ShareRules
+- .updateAllWidgets
 - SocialShareHelper
 - .extract
-- InnerTubeStreamResolver
-- Test
-- AudioQuality
-- .onCreate
+- .onReceive
+- ThreeByOneWidgetProvider.kt
+- MusicRepositoryImpl
+- ArtistScreen.kt
 - NERF Music 1.5.1
-- RadioTuningMode
-- StreamResolver
-- Context
-- .onCreate
-- PlaylistOptionsBottomSheet
-- Listener
-- MainScreen
-- Artist
-- UserAffinityRepository
-- .isConnectedToWifi
-- TrackRelatedData
-- UserAffinityRepositoryImpl
-- LibrarySortOption
-- NERF Music — widget e prévia de compartilhamento
+- UserHistoryRepositoryImpl
 - .syncNow
-- NERF Music 1.5.0
-- LoudnessNormalizationAudioProcessorTest.kt
-- SearchFilter
-- .onCreate
-- StreamResolver
-- BiquadFilter
-- UpdateNotificationHelper
-- SmartDownloadWorker
+- .updateMediaNotificationLayout
+- SettingsSubScreen
+- OkHttpDownloader.kt
+- file
+- AudioCoreDownloadsCrossfadeQualityTest.kt
+- .send
+- CrossfadeEmpiricalTest
+- UserAffinityRepository
+- MusicViewModel.kt
+- .isConnectedToWifi
+- IOException
 - Test
-- LibraryFilter
-- ExploreScreen.kt
-- AlbumScreen
+- .onOpen
 - StreamResolver
+- NERF Music — widget e prévia de compartilhamento
+- NERF Music 1.5.0
+- SmartDownloadWorker
+- sw.js
+- LibraryFilter
+- .onCreate
+- ConnectivityObserver
+- BiquadFilter
+- SearchFilter
+- LibrarySortOption
+- .checkAndTriggerTransition
+- TrackRelatedData
 
 ## God Nodes (most connected - your core abstractions)
-1. `MusicViewModel` - 232 edges
-2. `Track` - 193 edges
-3. `AudioPlayerService` - 80 edges
-4. `InnerTubeCatalogClient` - 62 edges
-5. `LibraryRepositoryImpl` - 51 edges
-6. `AudioQuality` - 48 edges
-7. `MigrationManager` - 46 edges
-8. `HomeSection` - 43 edges
+1. `MusicViewModel` - 238 edges
+2. `Track` - 206 edges
+3. `AudioPlayerService` - 84 edges
+4. `InnerTubeCatalogClient` - 63 edges
+5. `AudioQuality` - 54 edges
+6. `LibraryRepositoryImpl` - 52 edges
+7. `HomeSection` - 46 edges
+8. `MigrationManager` - 46 edges
 9. `UserSettingsRepositoryImpl` - 42 edges
 10. `UserHistoryRepositoryImpl` - 36 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `AudioPlayerService` --calls--> `VocalIsolationAudioProcessor`  [INFERRED]
-  app/src/main/java/com/nerf/music/player/AudioPlayerService.kt → app/src/main/java/com/nerf/music/player/VocalIsolationAudioProcessor.kt
-- `createDefaultStreamResolver()` --calls--> `InnerTubeStreamResolver`  [INFERRED]
-  app/src/main/java/com/nerf/music/player/CompositeStreamResolver.kt → app/src/main/java/com/nerf/music/player/InnerTubeStreamResolver.kt
-- `createDefaultStreamResolver()` --calls--> `NewPipeStreamResolver`  [INFERRED]
-  app/src/main/java/com/nerf/music/player/CompositeStreamResolver.kt → app/src/main/java/com/nerf/music/player/NewPipeStreamResolver.kt
-- `AnimatedEqualizerBars()` --calls--> `Size`  [INFERRED]
-  app/src/main/java/com/nerf/music/ui/components/AnimatedEqualizerBars.kt → app/src/main/java/com/nerf/music/widget/WidgetRenderer.kt
-- `JamPersonWavesIcon()` --calls--> `Size`  [INFERRED]
-  app/src/main/java/com/nerf/music/ui/components/JamPersonWavesIcon.kt → app/src/main/java/com/nerf/music/widget/WidgetRenderer.kt
+- `Adicionado` --references--> `ArtistCredit`  [INFERRED]
+  .github/release-notes/v1.5.2.md → app/src/main/java/com/nerf/music/data/model/Track.kt
+- `Aprimorado e corrigido` --references--> `HomeFeedSynthesizer`  [INFERRED]
+  .github/release-notes/v1.5.2.md → app/src/main/java/com/nerf/music/data/repository/HomeFeedSynthesizer.kt
+- `Aprimorado e corrigido` --references--> `LibraryRepositoryImpl`  [INFERRED]
+  .github/release-notes/v1.5.2.md → app/src/main/java/com/nerf/music/data/repository/LibraryRepository.kt
+- `Aprimorado e corrigido` --references--> `AudioPlayerService`  [INFERRED]
+  .github/release-notes/v1.5.2.md → app/src/main/java/com/nerf/music/player/AudioPlayerService.kt
+- `Aprimorado e corrigido` --references--> `InnerTubeStreamResolver`  [INFERRED]
+  .github/release-notes/v1.5.2.md → app/src/main/java/com/nerf/music/player/InnerTubeStreamResolver.kt
 
 ## Import Cycles
 - None detected.
 
-## Communities (121 total, 63 thin omitted)
+## Communities (123 total, 64 thin omitted)
 
-### Community 0 - "DownloadChunkRangeStressTest.kt"
-Cohesion: 0.13
-Nodes (3): MimeAndContainerDetectionStressTest, ContextWrapper, InvocationHandler
+### Community 0 - "app.js"
+Cohesion: 0.10
+Nodes (53): action(), advance(), apiSearch(), audio, card(), current(), download(), downloads (+45 more)
 
 ### Community 1 - "PlayerScreen.kt"
 Cohesion: 0.03
 Nodes (3): NestedScrollConnection, largestFittingCharacterBoundary(), splitInlineLyricIntoSegments()
 
 ### Community 2 - "RecapStoryPage"
-Cohesion: 0.13
+Cohesion: 0.12
 Nodes (19): RecapArtistStats, RecapSummary, RecapTrackStats, ArtistRow(), EmptyRecap(), formatRecapPlayCount(), formattedRecapDuration(), LegacyRecapStoryPage() (+11 more)
 
 ### Community 3 - "MigrationManager"
@@ -173,89 +175,101 @@ Nodes (4): MigrationManager, PlaylistSummary, RawImportedItem, SecureStorageHelp
 
 ### Community 4 - "SettingsScreen.kt"
 Cohesion: 0.21
-Nodes (23): AboutSettingsScreen(), ContentDisplaySettingsScreen(), DataSaverSettingsScreen(), LoudnessNormalizationBottomSheet(), MediaQualitySettingsScreen(), PlaybackSettingsScreen(), QuickAccessCard(), RecommendationsSettingsScreen() (+15 more)
+Nodes (25): AboutSettingsScreen(), ContentDisplaySettingsScreen(), DataSaverSettingsScreen(), LoudnessNormalizationBottomSheet(), MediaQualitySettingsScreen(), PlaybackSettingsScreen(), QuickAccessCard(), RecommendationsSettingsScreen() (+17 more)
 
 ### Community 5 - "AppUpdateManager.kt"
 Cohesion: 0.08
 Nodes (7): SemanticVersion, UpdateRepository, UpdateRepositoryImpl, AppUpdateInfo, AppUpdateManager, BroadcastReceiver, AppUpdateManagerTest
 
 ### Community 8 - "JamSessionManager"
-Cohesion: 0.05
-Nodes (36): JamCommandType, ADD_TO_QUEUE, KICK_PARTICIPANT, MOVE_QUEUE_ITEM, PAUSE, PLAY, PLAY_NEXT_IN_QUEUE, PLAY_TRACK (+28 more)
+Cohesion: 0.06
+Nodes (35): JamCommandType, ADD_TO_QUEUE, KICK_PARTICIPANT, MOVE_QUEUE_ITEM, PAUSE, PLAY, PLAY_NEXT_IN_QUEUE, PLAY_TRACK (+27 more)
 
 ### Community 10 - "steps"
 Cohesion: 0.05
 Nodes (39): if, runs-on, steps, GH_REPO, GH_TOKEN, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD, RELEASE_KEYSTORE_BASE64 (+31 more)
 
-### Community 13 - "HomeScreen.kt"
-Cohesion: 0.32
-Nodes (14): HomeScreen(), HomeSongCard(), HomeSpeedDialPlaybackSection(), YtmDailyDiscoverHeroSection(), YtmDownloadCard(), YtmMoodChipsRow(), YtmQuickPickRowItem(), YtmQuickPicksGridCarousel() (+6 more)
-
-### Community 15 - "LyricsData"
-Cohesion: 0.19
-Nodes (3): LyricsRepository, LyricsRepositoryImpl, optCleanString()
+### Community 15 - "HomeScreen"
+Cohesion: 0.13
+Nodes (17): rememberSmoothFlingBehavior(), FlingBehavior, ExploreScreen(), HomeScreen(), HomeSongCard(), HomeSpeedDialPlaybackSection(), YtmDailyDiscoverHeroSection(), YtmDownloadCard() (+9 more)
 
 ### Community 16 - "KaraokeLyricsEngine"
-Cohesion: 0.14
-Nodes (4): BatchTranslationResult, KaraokeLyricsEngine, TranslationLanguageOption, KaraokeAndJamTest
+Cohesion: 0.21
+Nodes (3): BatchTranslationResult, KaraokeLyricsEngine, TranslationLanguageOption
 
-### Community 18 - "LibraryScreen"
-Cohesion: 0.17
-Nodes (11): LibraryGridCard(), LibraryListItem(), LibraryScreen(), NewBottomSheetOption(), PlaylistCollageCover(), TrackListDetailView(), UserPlaylistDetailView(), PlaylistOptionItem() (+3 more)
+### Community 18 - "LibraryScreen.kt"
+Cohesion: 0.26
+Nodes (9): LibraryGridCard(), LibraryListItem(), LibraryScreen(), NewBottomSheetOption(), PlaylistCollageCover(), TrackListDetailView(), UserPlaylistDetailView(), SaveToPlaylistSheet() (+1 more)
 
 ### Community 20 - "SpotifyCanvasRepositoryImpl"
-Cohesion: 0.19
+Cohesion: 0.17
 Nodes (6): CanvasStatus, NotFound, ServerError, SpotifyCanvasRepository, SpotifyCanvasRepositoryImpl, Success
 
-### Community 23 - "UserAffinityRepositoryImpl"
-Cohesion: 0.10
-Nodes (6): ExploreRecommendations, RecapCalendar, RecapCalendarState, ReleaseRecommendations, ExploreRecommendationsTest, ReleaseRecommendationsTest
+### Community 21 - "InMemorySharedPreferences"
+Cohesion: 0.11
+Nodes (8): PlaybackSessionStore, SavedPlaybackSession, InMemorySharedPreferences, PlaybackSessionStoreTest, Adicionado, NERF Music 1.5.2, Notas técnicas da versão, Reprodução mais estável, tela inicial renovada e novo ícone
+
+### Community 22 - "LoudnessStandard"
+Cohesion: 0.07
+Nodes (8): LoudnessStandard, APPLE_MUSIC, BROADCAST_EBU, CD_LOUD, CD_STANDARD, OFF, SPOTIFY, UserSettingsRepository
+
+### Community 23 - ".rank"
+Cohesion: 0.13
+Nodes (4): ExploreRecommendations, ReleaseRecommendations, ExploreRecommendationsTest, ReleaseRecommendationsTest
 
 ### Community 24 - "AudioMetadataTagger"
-Cohesion: 0.13
-Nodes (3): AudioMetadataTagger, ExtractedMetadata, AudioMetadataTaggerTest
+Cohesion: 0.10
+Nodes (4): AudioMetadataTagger, ExtractedMetadata, AudioMetadataTaggerTest, Editor
 
 ### Community 27 - "Block3EmpiricalChallengeTest"
 Cohesion: 0.14
 Nodes (6): Block3EmpiricalChallengeTest, DownloadOutcome, ALLOWED, BLOCKED_ALWAYS_ON, BLOCKED_AUTOMATIC_DATA_SAVER, BLOCKED_CELLULAR_DISABLED
 
+### Community 28 - "LoudnessNormalizationAudioProcessor"
+Cohesion: 0.09
+Nodes (3): Biquad, LoudnessNormalizationAudioProcessor, LoudnessNormalizationAudioProcessorTest
+
 ### Community 29 - "OnboardingScreen.kt"
-Cohesion: 0.04
-Nodes (13): AnimatedEqualizerBars(), applePressFeedback(), AppleArtistSelectionStep(), AppleArtistSphereCard(), AppleGlassFeatureCard(), AppleWelcomeStep(), OnboardingScreen(), artistListeningShares() (+5 more)
+Cohesion: 0.07
+Nodes (12): applePressFeedback(), AppleArtistSelectionStep(), AppleArtistSphereCard(), AppleGlassFeatureCard(), AppleWelcomeStep(), OnboardingScreen(), artistListeningShares(), ArtistMosaicTile() (+4 more)
+
+### Community 30 - "index.mjs"
+Cohesion: 0.09
+Nodes (17): hash, manifest, root, worker, server, bridge, createCatalog(), validId() (+9 more)
 
 ### Community 32 - "MigrationScreen.kt"
 Cohesion: 0.11
 Nodes (7): AnonymousFileCard(), AnonymousLinkCard(), ConnectedServiceCard(), MigrationScreen(), WebViewClient, PrivacyBadgeCard(), SectionHeader()
 
-### Community 33 - "JamWireMessage"
-Cohesion: 0.53
-Nodes (3): ExploreMotionItem(), ExploreScreen(), YtmExploreQuickButton()
-
-### Community 35 - "AudioMetadataTagger"
-Cohesion: 0.11
-Nodes (3): DownloadChunkRangeStressTest, ContextWrapper, InvocationHandler
-
-### Community 38 - "ConnectivityObserver"
+### Community 33 - "ExploreScreen.kt"
 Cohesion: 0.08
-Nodes (14): QueueExpansionState, COLLAPSED, EXPANDED, HALF_EXPANDED, ConnectivityObserver, Status, Available, Losing (+6 more)
+Nodes (3): AnimatedEqualizerBars(), ExploreMotionItem(), YtmExploreQuickButton()
+
+### Community 35 - "DownloadChunkRangeStressTest.kt"
+Cohesion: 0.05
+Nodes (8): DownloadChunkRangeStressTest, ContextWrapper, InvocationHandler, StreamResolver, MimeAndContainerDetectionStressTest, ContextWrapper, InvocationHandler, StreamResolver
 
 ### Community 39 - "FullPlayerSheet"
-Cohesion: 0.07
-Nodes (25): PlaybackState, KaraokeSyncSnapshot, JamPersonWavesIcon(), JamSessionSheet(), JamSettingToggleRow(), JamVisualMatrixBadge(), AppleLyricsOptionsPopover(), AppleMusicLyricsView() (+17 more)
+Cohesion: 0.06
+Nodes (28): PlaybackState, JamPersonWavesIcon(), JamSessionSheet(), JamSettingToggleRow(), JamVisualMatrixBadge(), AppleLyricsOptionsPopover(), AppleMusicLyricsView(), AppleMusicVolumeBar() (+20 more)
 
-### Community 41 - "LyricsData"
-Cohesion: 0.32
-Nodes (5): LyricsData, SyncedLyricsLine, SyncedLyricsWord, inlineLyricSegmentIndex(), InlineSyncedLyrics()
+### Community 40 - "MainScreen.kt"
+Cohesion: 0.06
+Nodes (7): Explore, Home, Library, MainScreen(), Screen, Search, YtmPivotBar()
 
-### Community 42 - "HomeSectionStyle"
-Cohesion: 0.21
-Nodes (9): HomeChip, HomeFeedData, HomeSectionStyle, COMMUNITY_PLAYLIST, DAILY_DISCOVER, QUICK_PICKS_GRID, SPEED_DIAL, TWO_ROW_CAROUSEL (+1 more)
+### Community 41 - "package.json"
+Cohesion: 0.09
+Nodes (18): @playwright/test, devDependencies, @playwright/test@1.65.2, engines, node, name, private, scripts (+10 more)
+
+### Community 42 - "SearchScreen.kt"
+Cohesion: 0.12
+Nodes (5): ArtistResultCard(), RecentSearchCard(), SearchHistoryRowItem(), SearchScreen(), SearchSongRowItem()
 
 ### Community 43 - ".update"
-Cohesion: 0.07
-Nodes (8): CompactPlayerWidgetProvider, ExpandedPlayerWidgetProvider, ThreeByOneWidgetProvider, Size, FOUR, THREE, TWO, WidgetRenderer
+Cohesion: 0.22
+Nodes (5): Size, FOUR, THREE, TWO, WidgetRenderer
 
-### Community 44 - "AudioQuality"
+### Community 44 - "UserSettingsRepositoryImpl"
 Cohesion: 0.09
 Nodes (5): DataSaverMode, ALWAYS_OFF, ALWAYS_ON, AUTOMATIC, UserSettingsRepositoryImpl
 
@@ -263,109 +277,97 @@ Nodes (5): DataSaverMode, ALWAYS_OFF, ALWAYS_ON, AUTOMATIC, UserSettingsReposito
 Cohesion: 0.33
 Nodes (7): CircleAction(), DividerLine(), SectionLabel(), ShareAction(), ShareActionModern(), SharePreviewSheet(), StyleOption()
 
+### Community 48 - "Track"
+Cohesion: 0.21
+Nodes (3): ArtistCredit, Track, TrackArtistCreditsTest
+
+### Community 49 - "QueueAndConnectivityChallengerTest"
+Cohesion: 0.19
+Nodes (7): QueueExpansionState, COLLAPSED, EXPANDED, HALF_EXPANDED, ConnectivityRecoveryHarness, QueueAndConnectivityChallengerTest, QueueScrollControllerMock
+
+### Community 50 - "DownloadedTrackEntity"
+Cohesion: 0.17
+Nodes (4): DownloadedTrackEntity, DownloadedTrack, PersistenceAndOrphanScannerStressTest, RoomDownloadedTrackEntityTest
+
+### Community 53 - "Artist"
+Cohesion: 0.21
+Nodes (3): Artist, ArtistDetail, SearchResult
+
+### Community 54 - "LyricsData"
+Cohesion: 0.14
+Nodes (3): LyricsData, SyncedLyricsLine, SyncedLyricsWord
+
+### Community 55 - "HomeSection"
+Cohesion: 0.13
+Nodes (14): HomeChip, HomeFeedData, HomeSection, HomeSectionStyle, COMMUNITY_PLAYLIST, DAILY_DISCOVER, QUICK_PICKS_GRID, SPEED_DIAL (+6 more)
+
 ### Community 56 - "NERF Music"
-Cohesion: 0.22
-Nodes (8): Compilar e instalar, NERF Music, Organização do código, Recursos, Requisitos, Tecnologias, Testes, Versão
+Cohesion: 0.09
+Nodes (21): Android, Compilar e instalar, NERF Music, Organização do código, Recursos, Requisitos, Tecnologias, Testes (+13 more)
 
-### Community 58 - "NewPipeStreamResolver.kt"
+### Community 58 - "InnerTubeStreamResolver"
 Cohesion: 0.10
-Nodes (4): NerfMusicApp, NewPipeStreamResolver, OkHttpDownloader, NewPipeStreamResolverTest
-
-### Community 60 - "SettingsSubScreen"
-Cohesion: 0.18
-Nodes (11): SearchableSetting, SettingsSubScreen, ABOUT, CONTENT_DISPLAY, DATA_SAVER, MAIN, MEDIA_QUALITY, MIGRATION (+3 more)
+Nodes (5): CandidateFormat, ClientConfig, InnerTubeStreamResolver, InnerTubeStreamResolverTest, StreamQualitySelectorStressTest
 
 ### Community 61 - "AudioQuality"
-Cohesion: 0.12
-Nodes (6): AudioQuality, AUTOMATIC, HIGH, LOW, NORMAL, VERY_HIGH
+Cohesion: 0.09
+Nodes (13): AudioQuality, AUTOMATIC, HIGH, LOW, NORMAL, VERY_HIGH, CompositeStreamResolver, createDefaultStreamResolver() (+5 more)
 
-### Community 62 - "ArtistScreen.kt"
-Cohesion: 0.61
-Nodes (6): ArtistAboutCard(), ArtistCircularCard(), ArtistHeroHeader(), ArtistScreen(), ArtistTopSongRow(), ArtistVideoCard()
-
-### Community 68 - "AudioCoreDownloadsCrossfadeQualityTest.kt"
-Cohesion: 0.20
-Nodes (3): AudioCoreDownloadsCrossfadeQualityTest, StreamResolver, StreamResolver
-
-### Community 74 - "LibraryFilter"
+### Community 62 - "DownloadAudioQuality"
 Cohesion: 0.15
 Nodes (7): SmartDownloadManager, SmartDownloadSyncState, DownloadAudioQuality, HIGH, LOSSLESS, NORMAL, VERY_HIGH
 
-### Community 75 - "AudioCoreDownloadsCrossfadeQualityTest.kt"
-Cohesion: 0.09
-Nodes (3): ContextWrapper, InvocationHandler, WebSocketListener
+### Community 65 - "LyricsRepositoryImpl"
+Cohesion: 0.20
+Nodes (3): LyricsRepository, LyricsRepositoryImpl, optCleanString()
 
-### Community 76 - "SearchScreen"
-Cohesion: 0.18
-Nodes (5): normalizeRecapArtistName(), RecapArtistContribution, RecapArtistCredit, splitNames(), splitRecapArtistCredit()
+### Community 68 - "AudioCoreDownloadsCrossfadeQualityTest"
+Cohesion: 0.13
+Nodes (4): AudioCoreDownloadsCrossfadeQualityTest, InvocationHandler, StreamResolver, StreamResolver
+
+### Community 76 - ".initializePlayerController"
+Cohesion: 0.15
+Nodes (6): BackupPreviewState, normalizeRecapArtistName(), RecapArtistContribution, RecapArtistCredit, splitNames(), splitRecapArtistCredit()
 
 ### Community 77 - "JamWebSocketServer.kt"
-Cohesion: 0.08
+Cohesion: 0.09
 Nodes (5): ImportedPlaylistIdentity, ClientConnection, JamWebSocketServer, WsFrame, ImportedPlaylistIdentityTest
 
 ### Community 80 - "LibraryTrackEntity"
-Cohesion: 0.05
-Nodes (14): AnnualTrackStatsEntity, AppDatabase, AnnualTrackStatsWithTrack, LibraryTrackDao, LibraryTrackEntity, BackupPreferenceEntry, BackupPreview, BackupPreviewState (+6 more)
-
-### Community 81 - "JamGlobalRelayClient"
-Cohesion: 0.10
-Nodes (3): JamGlobalRelayClient, WebSocketListener, NetworkCallback
+Cohesion: 0.06
+Nodes (13): AnnualTrackStatsEntity, AppDatabase, AnnualTrackStatsWithTrack, LibraryTrackDao, LibraryTrackEntity, BackupPreferenceEntry, BackupPreview, BackupRepository (+5 more)
 
 ### Community 83 - "SocialShareHelper"
 Cohesion: 0.27
 Nodes (6): PaletteColors, SocialShareHelper, Style, FULL_COVER, GLASS, MINIMAL
 
 ### Community 84 - ".extract"
-Cohesion: 0.21
+Cohesion: 0.24
 Nodes (3): ArtworkColorsInstrumentedTest, ArtworkColors, Colors
 
-### Community 85 - "InnerTubeStreamResolver"
-Cohesion: 0.10
-Nodes (5): CandidateFormat, ClientConfig, InnerTubeStreamResolver, InnerTubeStreamResolverTest, StreamQualitySelectorStressTest
-
-### Community 86 - "Test"
-Cohesion: 0.17
-Nodes (7): LoudnessStandard, APPLE_MUSIC, BROADCAST_EBU, CD_LOUD, CD_STANDARD, OFF, SPOTIFY
-
-### Community 87 - "AudioQuality"
-Cohesion: 0.16
-Nodes (5): CompositeStreamResolver, createDefaultStreamResolver(), DefaultStreamResolverTest, StreamResolver, StreamResolver
-
-### Community 88 - ".onCreate"
-Cohesion: 0.67
-Nodes (5): ArtistResultCard(), RecentSearchCard(), SearchHistoryRowItem(), SearchScreen(), SearchSongRowItem()
+### Community 88 - "ArtistScreen.kt"
+Cohesion: 0.12
+Nodes (9): AlbumHeroHeader(), AlbumScreen(), AlbumTrackRow(), ArtistAboutCard(), ArtistCircularCard(), ArtistHeroHeader(), ArtistScreen(), ArtistTopSongRow() (+1 more)
 
 ### Community 89 - "NERF Music 1.5.1"
 Cohesion: 0.33
 Nodes (5): Adicionado, Aprimorado e corrigido, Backups mais seguros e recomendações no seu controle, NERF Music 1.5.1, Notas técnicas da versão
 
-### Community 90 - "RadioTuningMode"
-Cohesion: 0.33
-Nodes (5): RadioTuningMode, BALANCED, DEEP_CUTS, DISCOVERY, FAMILIAR
+### Community 90 - "UserHistoryRepositoryImpl"
+Cohesion: 0.05
+Nodes (6): artistMatchKey(), UserAffinityRepositoryImpl, UserHistoryRepositoryImpl, OnboardingFlowTest, ContextWrapper, InvocationHandler
 
-### Community 96 - "MainScreen"
-Cohesion: 0.24
-Nodes (7): Explore, Home, Library, MainScreen(), Screen, Search, YtmPivotBar()
+### Community 93 - "SettingsSubScreen"
+Cohesion: 0.20
+Nodes (10): SettingsSubScreen, ABOUT, CONTENT_DISPLAY, DATA_SAVER, MAIN, MEDIA_QUALITY, MIGRATION, PLAYBACK (+2 more)
 
-### Community 98 - "Artist"
-Cohesion: 0.16
-Nodes (6): AlbumDetail, Artist, ArtistDetail, SearchResult, QueueFilterChip, UpNextResult
+### Community 94 - "OkHttpDownloader.kt"
+Cohesion: 0.08
+Nodes (4): NerfMusicApp, NewPipeStreamResolver, OkHttpDownloader, NewPipeStreamResolverTest
 
-### Community 99 - "UserAffinityRepository"
-Cohesion: 0.11
-Nodes (3): Track, UserAffinityRepository, SmartRadioEngine
-
-### Community 104 - "TrackRelatedData"
-Cohesion: 0.42
-Nodes (3): RelatedSection, TrackRelatedData, RelatedMultiTierFallbackTest
-
-### Community 105 - "UserAffinityRepositoryImpl"
-Cohesion: 0.09
-Nodes (5): artistMatchKey(), UserAffinityRepositoryImpl, OnboardingFlowTest, ContextWrapper, InvocationHandler
-
-### Community 106 - "LibrarySortOption"
-Cohesion: 0.50
-Nodes (4): LibrarySortOption, A_TO_Z, RECENT, RECENTLY_ADDED
+### Community 101 - "MusicViewModel.kt"
+Cohesion: 0.08
+Nodes (8): RecapCalendar, RecapCalendarState, RadioTuningMode, BALANCED, DEEP_CUTS, DISCOVERY, FAMILIAR, SmartRadioEngine
 
 ### Community 108 - "NERF Music — widget e prévia de compartilhamento"
 Cohesion: 0.40
@@ -375,37 +377,41 @@ Nodes (4): NERF Music — widget e prévia de compartilhamento, Prévia de compa
 Cohesion: 0.33
 Nodes (5): Adicionado, Alterado e corrigido, NERF Music 1.5.0, Notas técnicas da versão, Seu ano com música está aqui 🎧
 
-### Community 113 - "SearchFilter"
-Cohesion: 0.29
-Nodes (5): SearchFilter, ALBUMS, ALL, ARTISTS, SONGS
-
-### Community 120 - "LibraryFilter"
+### Community 113 - "LibraryFilter"
 Cohesion: 0.29
 Nodes (7): LibraryFilter, ALBUMS, ALL, ARTISTS, DOWNLOADS, PLAYLISTS, SONGS
 
-### Community 124 - "AlbumScreen"
-Cohesion: 0.80
-Nodes (3): AlbumHeroHeader(), AlbumScreen(), AlbumTrackRow()
+### Community 115 - "ConnectivityObserver"
+Cohesion: 0.28
+Nodes (6): ConnectivityObserver, Status, Available, Losing, Lost, Unavailable
+
+### Community 117 - "SearchFilter"
+Cohesion: 0.33
+Nodes (5): SearchFilter, ALBUMS, ALL, ARTISTS, SONGS
+
+### Community 120 - "LibrarySortOption"
+Cohesion: 0.50
+Nodes (4): LibrarySortOption, A_TO_Z, RECENT, RECENTLY_ADDED
 
 ## Knowledge Gaps
 - **97 isolated node(s):** `SPEED_DIAL`, `QUICK_PICKS_GRID`, `TWO_ROW_CAROUSEL`, `DAILY_DISCOVER`, `YOUR_DOWNLOADS` (+92 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 584 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **63 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 662 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **64 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Track` connect `UserAffinityRepository` to `PlayerScreen.kt`, `RecapStoryPage`, `MigrationManager`, `MusicViewModel`, `InnerTubeCatalogClientTest`, `JamSessionManager`, `SocialShareHelper.kt`, `.parseResponsiveListItem`, `HomeScreen.kt`, `.syncTimelineState`, `KaraokeLyricsEngine`, `.rank`, `LibraryScreen`, `UserPlaylist`, `DownloadedTrackEntity`, `UserAffinityRepositoryImpl`, `AudioMetadataTagger`, `LibraryRepositoryImpl`, `RecapScreen.kt`, `AudioMetadataTagger`, `AlbumDetail`, `FullPlayerSheet`, `SharePreviewActivity.kt`, `LyricsData`, `.update`, `SharePreviewSheet`, `LibraryScreen.kt`, `SearchResult`, `WebSocket`, `HomeSection`, `ShareCardInstrumentedTest.kt`, `ArtistScreen.kt`, `PlayerUiUtilsTest.kt`, `.loadLyrics`, `LibraryRepository.kt`, `MusicViewModel.kt`, `LibraryFilter`, `AudioCoreDownloadsCrossfadeQualityTest.kt`, `SearchScreen`, `AudioPlayerService.kt`, `LibraryTrackEntity`, `SocialShareHelper`, `.onCreate`, `RadioTuningMode`, `Artist`, `.isConnectedToWifi`, `TrackRelatedData`, `UserAffinityRepositoryImpl`, `.onCreate`, `AlbumScreen`?**
-  _High betweenness centrality (0.271) - this node is a cross-community bridge._
+- **Why does `Track` connect `Track` to `PlayerScreen.kt`, `RecapStoryPage`, `MigrationManager`, `TrackRelatedData`, `MusicViewModel`, `InnerTubeCatalogClientTest`, `JamSessionManager`, `SocialShareHelper.kt`, `.parseResponsiveListItem`, `.syncTimelineState`, `HomeScreen`, `KaraokeLyricsEngine`, `LibraryScreen.kt`, `UserPlaylist`, `InMemorySharedPreferences`, `.rank`, `AudioMetadataTagger`, `JamSessionSheet.kt`, `DownloadChunkRangeStressTest.kt`, `KaraokeAndJamTest.kt`, `LibraryRepositoryImpl`, `FullPlayerSheet`, `MainScreen.kt`, `SearchScreen.kt`, `.update`, `UserHistoryRepository`, `SharePreviewSheet`, `DownloadedTrackEntity`, `Artist`, `LyricsData`, `HomeSection`, `HomeFeedData`, `ShareCardInstrumentedTest.kt`, `WidgetRenderer.kt`, `DownloadAudioQuality`, `.loadLyrics`, `LibraryRepository.kt`, `.initializePlayerController`, `AudioPlayerService.kt`, `LibraryTrackEntity`, `SocialShareHelper`, `MusicRepositoryImpl`, `ArtistScreen.kt`, `UserHistoryRepositoryImpl`, `.syncNow`, `.updateMediaNotificationLayout`, `AudioCoreDownloadsCrossfadeQualityTest.kt`, `UserAffinityRepository`, `.onStartCommand`, `MusicViewModel.kt`, `.isConnectedToWifi`, `.prefetchStandbyInstrumentalForTrack`?**
+  _High betweenness centrality (0.218) - this node is a cross-community bridge._
+- **Are the 2 inferred relationships involving `AudioPlayerService` (e.g. with `VocalIsolationAudioProcessor` and `Aprimorado e corrigido`) actually correct?**
+  _`AudioPlayerService` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `SPEED_DIAL`, `QUICK_PICKS_GRID`, `TWO_ROW_CAROUSEL` to the rest of the system?**
   _97 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `DownloadChunkRangeStressTest.kt` be split into smaller, more focused modules?**
-  _Cohesion score 0.13227513227513227 - nodes in this community are weakly interconnected._
-- **Why does `MusicViewModel` connect `MusicViewModel` to `RecapStoryPage`, `MigrationManager`, `SettingsScreen.kt`, `AppUpdateManager.kt`, `JamSessionManager`, `HomeScreen.kt`, `.syncTimelineState`, `LyricsData`, `KaraokeLyricsEngine`, `LibraryScreen`, `UserPlaylist`, `SpotifyCanvasRepositoryImpl`, `LoudnessStandard`, `UserAffinityRepositoryImpl`, `OnboardingScreen.kt`, `RecapScreen.kt`, `MigrationScreen.kt`, `JamWireMessage`, `MusicRepository`, `ConnectivityObserver`, `FullPlayerSheet`, `SharePreviewActivity.kt`, `LyricsData`, `HomeSectionStyle`, `AudioQuality`, `.loadHomeFeed`, `.prefetchTrack`, `LibraryScreen.kt`, `WebSocket`, `StorageUtils`, `HomeSection`, `NewPipeStreamResolver.kt`, `AudioQuality`, `ArtistScreen.kt`, `MainScreen`, `.loadLyrics`, `MusicViewModel.kt`, `LibraryFilter`, `SearchScreen`, `AudioPlayerService.kt`, `.applyKaraokeState`, `LibraryTrackEntity`, `Test`, `.onCreate`, `RadioTuningMode`, `MainScreen`, `Artist`, `UserAffinityRepository`, `.updateCurrentLyricsLine`, `.isConnectedToWifi`, `TrackRelatedData`, `SearchFilter`, `UpdateNotificationHelper`, `SmartDownloadWorker`, `AlbumScreen`?**
-  _High betweenness centrality (0.207) - this node is a cross-community bridge._
+- **Should `app.js` be split into smaller, more focused modules?**
+  _Cohesion score 0.09877264757451783 - nodes in this community are weakly interconnected._
+- **Why does `MusicViewModel` connect `MusicViewModel` to `RecapStoryPage`, `MigrationManager`, `SettingsScreen.kt`, `AppUpdateManager.kt`, `JamSessionManager`, `.syncTimelineState`, `HomeScreen`, `LibraryScreen.kt`, `UserPlaylist`, `SpotifyCanvasRepositoryImpl`, `InMemorySharedPreferences`, `LoudnessStandard`, `.rank`, `JamSessionSheet.kt`, `MigrationScreen.kt`, `ExploreScreen.kt`, `MainActivity.kt`, `MusicRepository`, `FullPlayerSheet`, `MainScreen.kt`, `SearchScreen.kt`, `UserSettingsRepositoryImpl`, `UserHistoryRepository`, `AudioPlayerService`, `Track`, `DownloadedTrackEntity`, `Artist`, `LyricsData`, `HomeSection`, `HomeFeedData`, `AudioQuality`, `DownloadAudioQuality`, `.updateCurrentLyricsLine`, `LyricsRepositoryImpl`, `.loadLyrics`, `LibraryRepository.kt`, `.loadHomeFeed`, `UpdateNotificationHelper`, `.initializePlayerController`, `AudioPlayerService.kt`, `MusicRepositoryImpl`, `ArtistScreen.kt`, `OkHttpDownloader.kt`, `file`, `UserAffinityRepository`, `MusicViewModel.kt`, `.isConnectedToWifi`, `.clearStreamCache`, `SmartDownloadWorker`, `ConnectivityObserver`, `SearchFilter`, `.prefetchStandbyInstrumentalForTrack`?**
+  _High betweenness centrality (0.206) - this node is a cross-community bridge._
 - **Should `PlayerScreen.kt` be split into smaller, more focused modules?**
-  _Cohesion score 0.02586206896551724 - nodes in this community are weakly interconnected._
-- **Why does `AudioPlayerService` connect `AudioPlayerService` to `.loadLyrics`, `JamSessionManager`, `MusicViewModel.kt`, `.update`, `VocalIsolationAudioProcessor`, `AudioCoreDownloadsCrossfadeQualityTest.kt`, `AudioPlayerService.kt`, `.applyKaraokeState`, `.onCreate`, `.prefetchTrack`, `LoudnessStandard`, `Test`, `LibraryRepositoryImpl`, `Context`, `AudioQuality`, `Listener`?**
-  _High betweenness centrality (0.064) - this node is a cross-community bridge._
-- **Should `RecapStoryPage` be split into smaller, more focused modules?**
-  _Cohesion score 0.12612612612612611 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.029304029304029304 - nodes in this community are weakly interconnected._
+- **Why does `AudioPlayerService` connect `AudioPlayerService` to `MusicViewModel`, `JamSessionManager`, `VocalIsolationAudioProcessor`, `LoudnessStandard`, `LibraryRepositoryImpl`, `.update`, `WidgetRenderer.kt`, `AudioQuality`, `.loadLyrics`, `LibraryRepository.kt`, `.initializePlayerController`, `AudioPlayerService.kt`, `.applyKaraokeState`, `.updateMediaNotificationLayout`, `AudioCoreDownloadsCrossfadeQualityTest.kt`, `.onStartCommand`, `MusicViewModel.kt`, `.clearStreamCache`, `.onCreate`, `.prefetchStandbyInstrumentalForTrack`, `.checkAndTriggerTransition`?**
+  _High betweenness centrality (0.048) - this node is a cross-community bridge._

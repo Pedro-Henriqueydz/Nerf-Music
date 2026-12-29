@@ -289,15 +289,30 @@ fun TrackOptionsBottomSheet(
                 }
             )
 
-            if (onOpenArtist != null && !track.artistBrowseId.isNullOrBlank()) {
-                TrackOptionRow(
-                    icon = Icons.Default.Person,
-                    title = "Ver artista",
-                    onClick = {
-                        onDismiss()
-                        onOpenArtist(track.artistBrowseId)
+            if (onOpenArtist != null) {
+                val artistCredits = track.resolvedArtists
+                if (artistCredits.size == 1) {
+                    val single = artistCredits.first()
+                    TrackOptionRow(
+                        icon = Icons.Default.Person,
+                        title = "Ver artista",
+                        onClick = {
+                            onDismiss()
+                            onOpenArtist(single.browseId?.takeIf { it.isNotBlank() } ?: single.name)
+                        }
+                    )
+                } else {
+                    artistCredits.forEach { credit ->
+                        TrackOptionRow(
+                            icon = Icons.Default.Person,
+                            title = "Ver artista: ${credit.name}",
+                            onClick = {
+                                onDismiss()
+                                onOpenArtist(credit.browseId?.takeIf { it.isNotBlank() } ?: credit.name)
+                            }
+                        )
                     }
-                )
+                }
             }
 
             if (onOpenAlbum != null && !track.browseId.isNullOrBlank()) {
